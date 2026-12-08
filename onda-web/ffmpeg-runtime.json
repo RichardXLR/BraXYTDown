@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "provider": "BtbN/FFmpeg-Builds",
-  "release": "autobuild-2026-10-12-13-12",
-  "asset": "ffmpeg-n9.0.2-27-g7e93014c5b-linux64-gpl-9.0.tar.xz",
-  "version": "n9.0.2-27-g7e93014c5b-20261012",
-  "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-12-13-12/ffmpeg-n9.0.2-27-g7e93014c5b-linux64-gpl-9.0.tar.xz",
-  "sha256": "99ac3849c1910e8a2e0dc16da11bbacb2bd6e8c445b5d180e5540cb57871a8bf",
-  "size": 151129904,
-  "binarySha256": "67704951a8b591e2689ce18c4f8aaf0d713440f3ea953f066b57104c36a7bc41"
+  "provider": "FFmpeg-Builds/FFmpeg-Builds",
+  "release": "autobuild-2026-11-30-12-45",
+  "asset": "ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz",
+  "version": "n9.1-7-gb19b76de55-20261130",
+  "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz",
+  "sha256": "1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173",
+  "size": 64532092,
+  "binarySha256": "91e5b1045b9cd1f7d5449307f5b10d4a1a149ddd750af1ce1402127463c1c3e2"
 }

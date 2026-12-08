@@ -15,26 +15,32 @@ import tempfile
 import time
 from urllib.parse import urljoin, urlsplit
 
-API='https://api.github.com/repos/BtbN/FFmpeg-Builds/releases?per_page=5'
+PROVIDER='FFmpeg-Builds/FFmpeg-Builds'
+LEGACY_PROVIDER='BtbN/FFmpeg-Builds'
+API=f'https://api.github.com/repos/{PROVIDER}/releases?per_page=5'
 LOCK='ffmpeg-runtime.json'
 COMPONENT='ffmpeg-binary'
 MAX_ARCHIVE=192*1024**2
 MAX_BINARY=256*1024**2
 HOSTS={'github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'}
-ASSET=re.compile(r'ffmpeg-(n(\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]+)?)-linux64-gpl-(\d+\.\d+)\.tar\.xz\Z')
+ASSET=re.compile(r'ffmpeg-(n(\d+\.\d+(?:\.\d+)?)(?:-\d+-g[0-9a-f]+)?)-linux64-gpl-(\d+\.\d+)\.tar\.xz\Z')
 
 class BinaryError(RuntimeError):pass
+
+def maintenance_branch(version):
+    return '.'.join(version.split('.')[:2])
 
 def validate(lock):
     try:
         origin=urlsplit(lock['url']);tag=lock['release'];match=ASSET.fullmatch(lock['asset'])
         if not re.fullmatch(r'autobuild-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}',tag) or not match:raise ValueError()
-        if (lock.get('schema')!=1 or lock.get('provider')!='BtbN/FFmpeg-Builds'
+        provider=lock.get('provider')
+        if (lock.get('schema')!=1 or provider not in (PROVIDER,LEGACY_PROVIDER)
                 or origin.scheme!='https' or origin.hostname!='github.com' or origin.port not in (None,443)
                 or origin.username or origin.password or origin.query or origin.fragment
-                or origin.path!=f'/BtbN/FFmpeg-Builds/releases/download/{tag}/{lock["asset"]}'):raise ValueError()
+                or origin.path!=f'/{provider}/releases/download/{tag}/{lock["asset"]}'):raise ValueError()
         expected=match[1]+'-'+''.join(tag.split('-')[1:4])
-        if lock['version']!=expected or match[2].rsplit('.',1)[0]!=match[3]:raise ValueError()
+        if lock['version']!=expected or maintenance_branch(match[2])!=match[3]:raise ValueError()
         if not re.fullmatch(r'[a-f0-9]{64}',lock['sha256']):raise ValueError()
         if type(lock['size']) is not int or not 0<lock['size']<=MAX_ARCHIVE:raise ValueError()
         if 'binarySha256' in lock and not re.fullmatch(r'[a-f0-9]{64}',lock['binarySha256']):raise ValueError()
@@ -52,12 +58,12 @@ def latest(http):
         if not isinstance(release.get('assets'),list) or len(release['assets'])>1000 or any(not isinstance(a,dict) for a in release['assets']):
             raise BinaryError('ffmpeg_release_unavailable')
         eligible=[(ASSET.fullmatch(a.get('name','')),a) for a in release.get('assets',[])]
-        eligible=[(m,a) for m,a in eligible if m and m[2].rsplit('.',1)[0]==m[3]]
+        eligible=[(m,a) for m,a in eligible if m and maintenance_branch(m[2])==m[3]]
         if not eligible:continue
         match,asset=max(eligible,key=lambda pair:Version(pair[0][2]))
         digest=asset.get('digest','')
         if not digest.startswith('sha256:'):raise BinaryError('ffmpeg_digest_missing')
-        return validate({'schema':1,'provider':'BtbN/FFmpeg-Builds','release':tag,'asset':asset['name'],
+        return validate({'schema':1,'provider':PROVIDER,'release':tag,'asset':asset['name'],
             'version':match[1]+'-'+''.join(tag.split('-')[1:4]),'url':asset['browser_download_url'],
             'sha256':digest[7:],'size':asset['size']})
     raise BinaryError('ffmpeg_stable_build_missing')
