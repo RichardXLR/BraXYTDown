@@ -11,7 +11,7 @@
     "url": "https://onda-audio-46gg8r60q-r79078339-3591s-projects.vercel.app"
   },
   "baseline_platform_check": {
-    "checked_at": "2026-10-24T16:40:09.556942+00:00",
+    "checked_at": "2026-12-08T13:20:40.804835+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -1444,7 +1444,7 @@
     },
     "status": "failed"
   },
-  "last_error": "http_422",
+  "last_error": "test_dependency_download_failed",
   "previous": {
     "id": "dpl_82k3XkCDyN3GtN8t5V38FME3YYHC",
     "production_aliases": [
@@ -2898,8 +2898,8 @@
     }
   ],
   "schema": 2,
-  "status": "quarantined",
-  "updated_at": "2026-10-26T11:18:11.155983+00:00",
+  "status": "failed",
+  "updated_at": "2026-12-08T13:21:07.185516+00:00",
   "versions": {
     "annotated-doc": "0.0.5",
     "annotated-types": "0.8.0",

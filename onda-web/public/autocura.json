@@ -2,7 +2,7 @@
   "automated": true,
   "automation_enabled": true,
   "baseline_platform_check": {
-    "checked_at": "2026-10-24T16:40:09.556942+00:00",
+    "checked_at": "2026-12-08T13:20:40.804835+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "40313834225",
+    "run_id": "48068795460",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -2467,10 +2467,10 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-10-26T11:18:11.159723+00:00",
+  "snapshot_at": "2026-12-08T13:21:07.191269+00:00",
   "snapshot_only": true,
-  "state": "quarantined",
-  "status": "quarantined",
+  "state": "failed",
+  "status": "failed",
   "strategy": "immutable_deployment",
   "versions": {
     "annotated-doc": "0.0.5",
