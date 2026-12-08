@@ -32,6 +32,7 @@ def test_untrusted_or_mutable_build_is_rejected(fault):
 
 def test_latest_chooses_stable_dated_build_not_master():
     value=manifest()
+    value['url']=value['url'].replace(f.LEGACY_PROVIDER,f.PROVIDER)
     class Metadata:
         def json(self,url):
             assert url==f.API
@@ -40,6 +41,23 @@ def test_latest_chooses_stable_dated_build_not_master():
                 {'name':value['asset'],'digest':'sha256:'+value['sha256'],'size':value['size'],'browser_download_url':value['url']}]}]
     selected=f.latest(Metadata())
     assert selected['version']==value['version'] and selected['sha256']==value['sha256']
+
+
+def test_current_stable_branch_with_two_part_version_and_exact_canonical_url():
+    lock=json.loads((Path(f.__file__).resolve().parents[1]/f.LOCK).read_text())
+    assert lock['provider']==f.PROVIDER and f.validate(lock)==lock
+    with pytest.raises(f.BinaryError,match='ffmpeg_manifest_invalid'):
+        f.validate({**lock,'url':lock['url'].replace(f.PROVIDER,f.LEGACY_PROVIDER)})
+    with pytest.raises(f.BinaryError,match='ffmpeg_manifest_invalid'):
+        f.validate({**lock,'url':lock['url']+'?query=1'})
+
+    class Metadata:
+        def json(self,url):
+            assert url==f.API
+            return [{'tag_name':lock['release'],'assets':[{
+                'name':lock['asset'],'digest':'sha256:'+lock['sha256'],
+                'size':lock['size'],'browser_download_url':lock['url']}]}]
+    assert f.latest(Metadata())=={k:v for k,v in lock.items() if k!='binarySha256'}
 
 
 def archive(tmp_path,*,link=False,duplicate=False):
