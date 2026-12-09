@@ -425,9 +425,13 @@ class DependencyCandidate:
         test_wheels.mkdir()
         constraints = temporary / "production-constraints.txt"
         constraints.write_text("".join(f'{item["name"]}=={item["version"]}\n' for item in production_artifacts))
+        # When HTTPX is a production dependency, its verified wheel determines
+        # the version used by the tests. Otherwise use the reviewed test fallback.
+        httpx_version = next((item["version"] for item in production_artifacts
+                              if item["name"] == "httpx"), "0.28.1")
         run([sys.executable, "-m", "pip", "download", "--only-binary=:all:", "--no-cache-dir",
              "--index-url", "https://pypi.org/simple", "--constraint", str(constraints),
-             "--dest", str(test_wheels), "pytest==8.4.2", "httpx==0.28.1"], directory=self.root,
+             "--dest", str(test_wheels), "pytest==8.4.2", f"httpx=={httpx_version}"], directory=self.root,
             error_code="test_dependency_download_failed")
         test_artifacts = self.verify_wheels(test_wheels)
         lock_file = temporary / "test-requirements.txt"

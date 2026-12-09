@@ -860,6 +860,25 @@ def test_candidate_api_suite_failure_quarantines_and_preserves_the_baseline(fact
     assert not provider.promotions and provider.active == OLD
 
 
+@pytest.mark.parametrize("production_version", ["0.29.0", None])
+def test_candidate_download_uses_verified_production_httpx_or_test_fallback(
+        tmp_path, monkeypatch, production_version):
+    candidate = DependencyCandidate(tmp_path)
+    artifacts = ([{"name": "httpx", "version": production_version}]
+                 if production_version is not None else [])
+
+    def stop_after_download(command, **kwargs):
+        assert kwargs["error_code"] == "test_dependency_download_failed"
+        assert command[-1] == f"httpx=={production_version or '0.28.1'}"
+        lock = Path(command[command.index("--constraint") + 1]).read_text()
+        assert lock == (f"httpx=={production_version}\n" if production_version else "")
+        raise CureError("stop_after_download")
+
+    monkeypatch.setattr("scripts.autocura.run", stop_after_download)
+    with pytest.raises(CureError, match="stop_after_download"):
+        candidate.verify_application(Path("/candidate/bin/python"), artifacts, tmp_path)
+
+
 def test_new_test_dependencies_are_verified_before_candidate_suite_executes(tmp_path, monkeypatch):
     candidate = DependencyCandidate(tmp_path)
     calls = []
