@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-09T12:53:51.079212+00:00",
+  "created_at": "2026-12-09T19:10:11.505677+00:00",
   "wheels": [
     {
       "filename": "annotated_doc-0.0.7-py3-none-any.whl",
@@ -146,10 +146,10 @@
       "version": "1.46.1"
     },
     {
-      "filename": "publicsuffixlist-1.1.2.20261208-py3-none-any.whl",
+      "filename": "publicsuffixlist-1.1.2.20261209-py3-none-any.whl",
       "name": "publicsuffixlist",
-      "sha256": "304390cceca6bdcc0ce50540703deadf1f6e3b309d7bff4102500b88f23be860",
-      "version": "1.1.2.20261208"
+      "sha256": "36ce3ea5ff84db1c604aaa8c0d749d464fc93bb629904f80e280725fb7c91b7c",
+      "version": "1.1.2.20261209"
     },
     {
       "filename": "pycparser-3.12-py3-none-any.whl",

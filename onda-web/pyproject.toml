@@ -27,7 +27,7 @@ dependencies = [
   "imageio-ffmpeg==0.8.2",
   "mutagen==1.48.1",
   "opentelemetry-api==1.46.1",
-  "publicsuffixlist==1.1.2.20261208",
+  "publicsuffixlist==1.1.2.20261209",
   "pycparser==3.12",
   "pycryptodomex==3.24.2",
   "pydantic==2.14.4",
