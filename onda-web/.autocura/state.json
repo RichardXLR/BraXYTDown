@@ -11,7 +11,7 @@
     "url": "https://onda-audio-hxeyttcb8-r79078339-3591s-projects.vercel.app"
   },
   "baseline_platform_check": {
-    "checked_at": "2026-12-09T12:52:43.518061+00:00",
+    "checked_at": "2026-12-09T19:08:53.002470+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -24,7 +24,7 @@
         "status": "blocked"
       }
     ],
-    "deployment_id": "dpl_CYJpLFXi1Vm9tSW9ZBCWr1B7xfXU"
+    "deployment_id": "dpl_CQFXwVAswX3yNPUMFbR5YkHemTXf"
   },
   "history": [
     {
@@ -1273,7 +1273,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-09T12:55:30.130508+00:00",
+    "checked_at": "2026-12-09T19:11:32.251691+00:00",
     "checks": [
       {
         "name": "runtime",
@@ -1473,7 +1473,7 @@
       "youtube_status": "blocked"
     },
     "platform_baseline": {
-      "checked_at": "2026-12-09T12:52:43.518061+00:00",
+      "checked_at": "2026-12-09T19:08:53.002470+00:00",
       "checks": [
         {
           "code": "platform_blocked",
@@ -1486,19 +1486,161 @@
           "status": "blocked"
         }
       ],
-      "deployment_id": "dpl_CYJpLFXi1Vm9tSW9ZBCWr1B7xfXU"
+      "deployment_id": "dpl_CQFXwVAswX3yNPUMFbR5YkHemTXf"
     },
     "release_gate": {
       "accepted_existing_blocks": [
         "me_at_zoo_metadata",
         "big_buck_bunny_metadata"
       ],
-      "baseline_deployment_id": "dpl_CYJpLFXi1Vm9tSW9ZBCWr1B7xfXU",
+      "baseline_deployment_id": "dpl_CQFXwVAswX3yNPUMFbR5YkHemTXf",
       "status": "passed",
       "youtube_policy": "baseline",
       "youtube_verified": false
     },
     "status": "passed"
+  },
+  "pending": {
+    "candidate": {
+      "id": "dpl_84GCnFKeb6mw2nxx6VjTYTbtySAf",
+      "production_aliases": [
+        "onda-audio.vercel.app",
+        "ondaittoux.online",
+        "www.ondaittoux.online"
+      ],
+      "projectId": "prj_uFRebtKoS8lCrM9fqxXMJkgYDGfr",
+      "readyState": "READY",
+      "url": "https://onda-audio-lpm61579s-r79078339-3591s-projects.vercel.app"
+    },
+    "created_at": "2026-12-09T19:11:32.538078+00:00",
+    "platform_baseline": {
+      "checked_at": "2026-12-09T19:08:53.002470+00:00",
+      "checks": [
+        {
+          "code": "platform_blocked",
+          "name": "me_at_zoo_metadata",
+          "status": "blocked"
+        },
+        {
+          "code": "platform_blocked",
+          "name": "big_buck_bunny_metadata",
+          "status": "blocked"
+        }
+      ],
+      "deployment_id": "dpl_CQFXwVAswX3yNPUMFbR5YkHemTXf"
+    },
+    "previous": {
+      "id": "dpl_CQFXwVAswX3yNPUMFbR5YkHemTXf",
+      "production_aliases": [
+        "onda-audio.vercel.app",
+        "ondaittoux.online",
+        "www.ondaittoux.online"
+      ],
+      "projectId": "prj_uFRebtKoS8lCrM9fqxXMJkgYDGfr",
+      "readyState": "READY",
+      "url": "https://onda-audio-hxeyttcb8-r79078339-3591s-projects.vercel.app"
+    },
+    "previous_versions": {
+      "annotated-doc": "0.0.7",
+      "annotated-types": "0.8.0",
+      "anyio": "4.16.0",
+      "brotli": "1.2.1",
+      "certifi": "2026.11.20",
+      "cffi": "2.1.1",
+      "charset-normalizer": "3.5.3",
+      "clerk-backend-api": "7.2.0",
+      "click": "8.5.1",
+      "cryptography": "50.0.2",
+      "deno": "2.9.9",
+      "fastapi": "0.166.0",
+      "ffmpeg-binary": "n9.1-7-gb19b76de55-20261130",
+      "h11": "0.16.0",
+      "h2": "4.4.1",
+      "hpack": "4.2.0",
+      "httpcore": "1.0.9",
+      "httpcore2": "2.18.1",
+      "httpx": "0.29.0",
+      "httpx2": "2.18.1",
+      "hyperframe": "6.1.0",
+      "idna": "3.21",
+      "imageio-ffmpeg": "0.8.2",
+      "mutagen": "1.48.1",
+      "opentelemetry-api": "1.46.1",
+      "publicsuffixlist": "1.1.2.20261208",
+      "pycparser": "3.12",
+      "pycryptodomex": "3.24.2",
+      "pydantic": "2.14.4",
+      "pydantic-core": "2.50.5",
+      "pyjwt": "2.15.1",
+      "python-multipart": "0.0.34",
+      "requests": "2.34.2",
+      "starlette": "1.10.0",
+      "truststore": "0.10.5",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.5",
+      "urllib3": "2.8.0",
+      "uvicorn": "0.56.0",
+      "vercel-headers": "0.8.0",
+      "vercel-internal-core": "0.3.2",
+      "vercel-oidc": "0.12.0",
+      "vercel-queue": "0.11.2",
+      "websockets": "17.4",
+      "yt-dlp": "2026.12.06",
+      "yt-dlp-ejs": "0.9.0"
+    },
+    "production_aliases": [
+      "onda-audio.vercel.app",
+      "ondaittoux.online",
+      "www.ondaittoux.online"
+    ],
+    "versions": {
+      "annotated-doc": "0.0.7",
+      "annotated-types": "0.8.0",
+      "anyio": "4.16.0",
+      "brotli": "1.2.1",
+      "certifi": "2026.11.20",
+      "cffi": "2.1.1",
+      "charset-normalizer": "3.5.3",
+      "clerk-backend-api": "7.2.0",
+      "click": "8.5.1",
+      "cryptography": "50.0.2",
+      "deno": "2.9.9",
+      "fastapi": "0.166.0",
+      "ffmpeg-binary": "n9.1-7-gb19b76de55-20261130",
+      "h11": "0.16.0",
+      "h2": "4.4.1",
+      "hpack": "4.2.0",
+      "httpcore": "1.0.9",
+      "httpcore2": "2.18.1",
+      "httpx": "0.29.0",
+      "httpx2": "2.18.1",
+      "hyperframe": "6.1.0",
+      "idna": "3.21",
+      "imageio-ffmpeg": "0.8.2",
+      "mutagen": "1.48.1",
+      "opentelemetry-api": "1.46.1",
+      "publicsuffixlist": "1.1.2.20261209",
+      "pycparser": "3.12",
+      "pycryptodomex": "3.24.2",
+      "pydantic": "2.14.4",
+      "pydantic-core": "2.50.5",
+      "pyjwt": "2.15.1",
+      "python-multipart": "0.0.34",
+      "requests": "2.34.2",
+      "starlette": "1.10.0",
+      "truststore": "0.10.5",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.5",
+      "urllib3": "2.8.0",
+      "uvicorn": "0.56.0",
+      "vercel-headers": "0.8.0",
+      "vercel-internal-core": "0.3.2",
+      "vercel-oidc": "0.12.0",
+      "vercel-queue": "0.11.2",
+      "websockets": "17.4",
+      "yt-dlp": "2026.12.06",
+      "yt-dlp-ejs": "0.9.0"
+    }
   },
   "previous": {
     "id": "dpl_CYJpLFXi1Vm9tSW9ZBCWr1B7xfXU",
@@ -2953,8 +3095,8 @@
     }
   ],
   "schema": 2,
-  "status": "passed",
-  "updated_at": "2026-12-09T12:55:30.130590+00:00",
+  "status": "promotion_pending",
+  "updated_at": "2026-12-09T19:11:32.538098+00:00",
   "versions": {
     "annotated-doc": "0.0.7",
     "annotated-types": "0.8.0",
