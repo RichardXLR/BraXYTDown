@@ -11,7 +11,7 @@
     "url": "https://onda-audio-ex8kjbqm0-r79078339-3591s-projects.vercel.app"
   },
   "baseline_platform_check": {
-    "checked_at": "2026-12-10T19:49:33.762174+00:00",
+    "checked_at": "2026-12-10T21:01:43.777236+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -24,7 +24,7 @@
         "status": "blocked"
       }
     ],
-    "deployment_id": "dpl_84GCnFKeb6mw2nxx6VjTYTbtySAf"
+    "deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c"
   },
   "history": [
     {
@@ -1379,7 +1379,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-10T19:52:45.526903+00:00",
+    "checked_at": "2026-12-10T21:02:12.709494+00:00",
     "checks": [
       {
         "name": "runtime",
@@ -1402,9 +1402,9 @@
         }
       },
       {
+        "code": "platform_blocked",
         "name": "me_at_zoo_metadata",
-        "purpose": "metadata_only",
-        "status": "passed"
+        "status": "blocked"
       },
       {
         "code": "platform_blocked",
@@ -1579,7 +1579,7 @@
       "youtube_status": "blocked"
     },
     "platform_baseline": {
-      "checked_at": "2026-12-10T19:49:33.762174+00:00",
+      "checked_at": "2026-12-10T21:01:43.777236+00:00",
       "checks": [
         {
           "code": "platform_blocked",
@@ -1592,13 +1592,14 @@
           "status": "blocked"
         }
       ],
-      "deployment_id": "dpl_84GCnFKeb6mw2nxx6VjTYTbtySAf"
+      "deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c"
     },
     "release_gate": {
       "accepted_existing_blocks": [
+        "me_at_zoo_metadata",
         "big_buck_bunny_metadata"
       ],
-      "baseline_deployment_id": "dpl_84GCnFKeb6mw2nxx6VjTYTbtySAf",
+      "baseline_deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c",
       "status": "passed",
       "youtube_policy": "baseline",
       "youtube_verified": false
@@ -3059,7 +3060,7 @@
   ],
   "schema": 2,
   "status": "passed",
-  "updated_at": "2026-12-10T19:52:45.526991+00:00",
+  "updated_at": "2026-12-10T21:02:12.709564+00:00",
   "versions": {
     "annotated-doc": "0.0.7",
     "annotated-types": "0.8.0",
