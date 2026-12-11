@@ -2,7 +2,7 @@
   "automated": true,
   "automation_enabled": true,
   "baseline_platform_check": {
-    "checked_at": "2026-12-11T10:20:26.348341+00:00",
+    "checked_at": "2026-12-11T22:08:46.265459+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -15,7 +15,7 @@
         "status": "blocked"
       }
     ],
-    "deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c"
+    "deployment_id": "dpl_5ks7khA6eCHFDoHentrR7kiLKNvc"
   },
   "canaries": [
     {
@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "48762420982",
+    "run_id": "48885892039",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -893,7 +893,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-11T10:24:55.594324+00:00",
+    "checked_at": "2026-12-11T22:09:11.651294+00:00",
     "checks": [
       {
         "name": "runtime",
@@ -1093,7 +1093,7 @@
       "youtube_status": "blocked"
     },
     "platform_baseline": {
-      "checked_at": "2026-12-11T10:20:26.348341+00:00",
+      "checked_at": "2026-12-11T22:08:46.265459+00:00",
       "checks": [
         {
           "code": "platform_blocked",
@@ -1106,14 +1106,14 @@
           "status": "blocked"
         }
       ],
-      "deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c"
+      "deployment_id": "dpl_5ks7khA6eCHFDoHentrR7kiLKNvc"
     },
     "release_gate": {
       "accepted_existing_blocks": [
         "me_at_zoo_metadata",
         "big_buck_bunny_metadata"
       ],
-      "baseline_deployment_id": "dpl_5i17BkJ1cTNc1rehTavQ2Zng6d6c",
+      "baseline_deployment_id": "dpl_5ks7khA6eCHFDoHentrR7kiLKNvc",
       "status": "passed",
       "youtube_policy": "baseline",
       "youtube_verified": false
@@ -2518,7 +2518,7 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-11T10:24:55.598153+00:00",
+  "snapshot_at": "2026-12-11T22:09:11.657869+00:00",
   "snapshot_only": true,
   "state": "passed",
   "status": "passed",
