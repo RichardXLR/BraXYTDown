@@ -23,7 +23,7 @@ dependencies = [
   "httpx==0.29.0",
   "httpx2==2.18.1",
   "hyperframe==6.1.0",
-  "idna==3.21",
+  "idna==3.22",
   "imageio-ffmpeg==0.8.2",
   "mutagen==1.48.1",
   "opentelemetry-api==1.46.1",

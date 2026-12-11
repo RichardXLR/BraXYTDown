@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-10T19:50:53.778450+00:00",
+  "created_at": "2026-12-11T10:21:41.367900+00:00",
   "wheels": [
     {
       "filename": "annotated_doc-0.0.7-py3-none-any.whl",
@@ -122,10 +122,10 @@
       "version": "6.1.0"
     },
     {
-      "filename": "idna-3.21-py3-none-any.whl",
+      "filename": "idna-3.22-py3-none-any.whl",
       "name": "idna",
-      "sha256": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7",
-      "version": "3.21"
+      "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+      "version": "3.22"
     },
     {
       "filename": "imageio_ffmpeg-0.8.2-py3-none-manylinux_2_28_x86_64.whl",
