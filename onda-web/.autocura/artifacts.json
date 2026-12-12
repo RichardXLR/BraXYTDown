@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-12-11T10:21:41.367900+00:00",
+  "created_at": "2026-12-12T04:18:28.092789+00:00",
   "wheels": [
     {
       "filename": "annotated_doc-0.0.7-py3-none-any.whl",
@@ -68,10 +68,10 @@
       "version": "2.9.9"
     },
     {
-      "filename": "fastapi-0.167.0-py3-none-any.whl",
+      "filename": "fastapi-0.168.0-py3-none-any.whl",
       "name": "fastapi",
-      "sha256": "22199e232db1f211319e78da9a3eaea1ed18e1060d9c712d194f430a86cf68da",
-      "version": "0.167.0"
+      "sha256": "9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98",
+      "version": "0.168.0"
     },
     {
       "filename": "h11-0.16.0-py3-none-any.whl",
@@ -236,10 +236,10 @@
       "version": "0.8.0"
     },
     {
-      "filename": "vercel_internal_core-0.3.2-py3-none-any.whl",
+      "filename": "vercel_internal_core-0.3.3-py3-none-any.whl",
       "name": "vercel-internal-core",
-      "sha256": "39afe41d26524aba2805e53e4f13a5bcd4b1880060d17d94cf2f635a840a4223",
-      "version": "0.3.2"
+      "sha256": "dbc470529d289a5e31a64fc8eddc191ab12e4079a79d8ebf5f1239ecd08f60f2",
+      "version": "0.3.3"
     },
     {
       "filename": "vercel_oidc-0.13.0-py3-none-any.whl",
@@ -248,10 +248,10 @@
       "version": "0.13.0"
     },
     {
-      "filename": "vercel_queue-0.11.3-py3-none-any.whl",
+      "filename": "vercel_queue-0.11.4-py3-none-any.whl",
       "name": "vercel-queue",
-      "sha256": "528cf0ad151517bf9f47b572b15f2927a32a2300162240977759d0000e623706",
-      "version": "0.11.3"
+      "sha256": "d626ea6da1002593d3455b89ac033bca24b1bad332a6dfd128d6493b20658fb2",
+      "version": "0.11.4"
     },
     {
       "filename": "websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
