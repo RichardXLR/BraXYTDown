@@ -2,7 +2,7 @@
   "automated": true,
   "automation_enabled": true,
   "baseline_platform_check": {
-    "checked_at": "2026-12-11T22:08:46.265459+00:00",
+    "checked_at": "2026-12-12T04:17:20.961312+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "48885892039",
+    "run_id": "48929734592",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -893,7 +893,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-11T22:09:11.651294+00:00",
+    "checked_at": "2026-12-12T04:19:38.856217+00:00",
     "checks": [
       {
         "name": "runtime",
@@ -916,14 +916,14 @@
         }
       },
       {
-        "code": "platform_blocked",
         "name": "me_at_zoo_metadata",
-        "status": "blocked"
+        "purpose": "metadata_only",
+        "status": "passed"
       },
       {
-        "code": "platform_blocked",
         "name": "big_buck_bunny_metadata",
-        "status": "blocked"
+        "purpose": "metadata_only",
+        "status": "passed"
       },
       {
         "name": "background_queue_execution",
@@ -1090,10 +1090,10 @@
       "download_progress": "passed",
       "video_conversion": "project_owned_clip",
       "youtube": "metadata_only",
-      "youtube_status": "blocked"
+      "youtube_status": "passed"
     },
     "platform_baseline": {
-      "checked_at": "2026-12-11T22:08:46.265459+00:00",
+      "checked_at": "2026-12-12T04:17:20.961312+00:00",
       "checks": [
         {
           "code": "platform_blocked",
@@ -1109,14 +1109,11 @@
       "deployment_id": "dpl_5ks7khA6eCHFDoHentrR7kiLKNvc"
     },
     "release_gate": {
-      "accepted_existing_blocks": [
-        "me_at_zoo_metadata",
-        "big_buck_bunny_metadata"
-      ],
+      "accepted_existing_blocks": [],
       "baseline_deployment_id": "dpl_5ks7khA6eCHFDoHentrR7kiLKNvc",
       "status": "passed",
       "youtube_policy": "baseline",
-      "youtube_verified": false
+      "youtube_verified": true
     },
     "status": "passed"
   },
@@ -2518,10 +2515,10 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-11T22:09:11.657869+00:00",
+  "snapshot_at": "2026-12-12T04:19:40.109050+00:00",
   "snapshot_only": true,
-  "state": "passed",
-  "status": "passed",
+  "state": "promotion_pending",
+  "status": "promotion_pending",
   "strategy": "immutable_deployment",
   "versions": {
     "annotated-doc": "0.0.7",
