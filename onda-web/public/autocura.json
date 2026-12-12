@@ -2,7 +2,7 @@
   "automated": true,
   "automation_enabled": true,
   "baseline_platform_check": {
-    "checked_at": "2026-12-12T19:50:56.397208+00:00",
+    "checked_at": "2026-12-12T20:54:00.529059+00:00",
     "checks": [
       {
         "code": "platform_blocked",
@@ -15,7 +15,7 @@
         "status": "blocked"
       }
     ],
-    "deployment_id": "dpl_9ouKMYwoHPdJGDcGW7kto4Qch8YZ"
+    "deployment_id": "dpl_AGEx8EivFpyf7Ti3KUEYai1u86TX"
   },
   "canaries": [
     {
@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "49018462768",
+    "run_id": "49024871813",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -917,7 +917,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-12T19:53:48.787345+00:00",
+    "checked_at": "2026-12-12T20:54:56.609685+00:00",
     "checks": [
       {
         "name": "runtime",
@@ -940,14 +940,14 @@
         }
       },
       {
+        "code": "platform_blocked",
         "name": "me_at_zoo_metadata",
-        "purpose": "metadata_only",
-        "status": "passed"
+        "status": "blocked"
       },
       {
+        "code": "platform_blocked",
         "name": "big_buck_bunny_metadata",
-        "purpose": "metadata_only",
-        "status": "passed"
+        "status": "blocked"
       },
       {
         "name": "background_queue_execution",
@@ -1114,10 +1114,10 @@
       "download_progress": "passed",
       "video_conversion": "project_owned_clip",
       "youtube": "metadata_only",
-      "youtube_status": "passed"
+      "youtube_status": "blocked"
     },
     "platform_baseline": {
-      "checked_at": "2026-12-12T19:50:56.397208+00:00",
+      "checked_at": "2026-12-12T20:54:00.529059+00:00",
       "checks": [
         {
           "code": "platform_blocked",
@@ -1130,14 +1130,17 @@
           "status": "blocked"
         }
       ],
-      "deployment_id": "dpl_9ouKMYwoHPdJGDcGW7kto4Qch8YZ"
+      "deployment_id": "dpl_AGEx8EivFpyf7Ti3KUEYai1u86TX"
     },
     "release_gate": {
-      "accepted_existing_blocks": [],
-      "baseline_deployment_id": "dpl_9ouKMYwoHPdJGDcGW7kto4Qch8YZ",
+      "accepted_existing_blocks": [
+        "me_at_zoo_metadata",
+        "big_buck_bunny_metadata"
+      ],
+      "baseline_deployment_id": "dpl_AGEx8EivFpyf7Ti3KUEYai1u86TX",
       "status": "passed",
       "youtube_policy": "baseline",
-      "youtube_verified": true
+      "youtube_verified": false
     },
     "status": "passed"
   },
@@ -2539,7 +2542,7 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-12T19:53:48.790648+00:00",
+  "snapshot_at": "2026-12-12T20:54:56.614085+00:00",
   "snapshot_only": true,
   "state": "passed",
   "status": "passed",
