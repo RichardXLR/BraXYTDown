@@ -1760,6 +1760,7 @@
     },
     "status": "failed"
   },
+  "last_error": "http_403",
   "previous": {
     "id": "dpl_9ouKMYwoHPdJGDcGW7kto4Qch8YZ",
     "production_aliases": [
@@ -3372,8 +3373,8 @@
     }
   ],
   "schema": 2,
-  "status": "failed",
-  "updated_at": "2026-12-14T23:01:48.281376+00:00",
+  "status": "blocked",
+  "updated_at": "2026-12-15T12:44:53.403410+00:00",
   "versions": {
     "annotated-doc": "0.0.7",
     "annotated-types": "0.8.0",

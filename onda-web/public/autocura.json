@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "49414062645",
+    "run_id": "49542690422",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -2696,10 +2696,10 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-14T23:01:48.285449+00:00",
+  "snapshot_at": "2026-12-15T12:44:53.406212+00:00",
   "snapshot_only": true,
-  "state": "failed",
-  "status": "failed",
+  "state": "blocked",
+  "status": "blocked",
   "strategy": "immutable_deployment",
   "versions": {
     "annotated-doc": "0.0.7",
