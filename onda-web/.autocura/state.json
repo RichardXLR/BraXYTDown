@@ -1596,7 +1596,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-16T21:08:46.834586+00:00",
+    "checked_at": "2026-12-16T21:15:53.128567+00:00",
     "checks": [
       {
         "code": "batch_storage_suspended",
@@ -3275,7 +3275,7 @@
   ],
   "schema": 2,
   "status": "deferred",
-  "updated_at": "2026-12-16T21:08:46.834630+00:00",
+  "updated_at": "2026-12-16T21:15:53.128595+00:00",
   "versions": {
     "annotated-doc": "0.0.7",
     "annotated-types": "0.8.0",
