@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import math
@@ -811,6 +811,8 @@ BACKGROUND_TRANSIENT = frozenset({
     "network_unavailable", "http_429", "http_502", "http_503", "http_504",
     "batch_busy", "batch_storage_unavailable", "queue_unavailable",
 })
+STORAGE_SUSPENDED_CHECK = {"name": "storage_availability", "status": "blocked",
+                           "code": "batch_storage_suspended"}
 BACKGROUND_BLOCKED = BACKGROUND_TRANSIENT | {
     "batch_canary_limit", "batch_monthly_limit", "batch_storage_quota", "http_402",
     "background_queue_probe_timeout", "batch_canary_timeout",
@@ -1266,6 +1268,27 @@ class Vercel:
         return self.http.json(url, method=method, payload=payload,
                               headers={"Authorization": "Bearer " + self.token})
 
+    def storage_suspended(self):
+        """Only an explicit quota suspension for this production store can defer staging."""
+        # vercel pull has already run. Read only the ID without sourcing the
+        # file, importing any credentials or making a billable Blob request.
+        try:
+            pattern = re.compile(r"""ONDA_ACCOUNT_BLOB_STORE_ID=(["']?)(store_[a-zA-Z0-9]{1,80})\1""")
+            with (self.root / ".vercel" / ".env.production.local").open(encoding="utf-8") as env:
+                identifiers = [match[2] for line in env if (match := pattern.fullmatch(line.strip()))]
+            if len(identifiers) != 1:
+                return False
+            response = self.api("/storage/stores/" + identifiers[0])
+        except (CureError, OSError, UnicodeError):
+            # Inconclusive metadata never replaces the real release tests.
+            return False
+        store = response.get("store") if isinstance(response, dict) else None
+        return (isinstance(store, dict) and store.get("id") == identifiers[0]
+                and store.get("type") == "blob" and store.get("projectId") == self.project
+                and store.get("usageQuotaExceeded") is True
+                and (store.get("billingState") == "suspended"
+                     or store.get("status") == "limits-exceeded-suspended"))
+
     def inspect(self, deployment_id):
         if not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", deployment_id):
             raise CureError("invalid_deployment_identifier")
@@ -1585,6 +1608,22 @@ class AutoCura:
             self.save()
             raise
 
+    def defer_for_storage(self):
+        """Record a scheduling decision, never a successful compatibility check."""
+        with process_lock(self.root / ".autocura" / "update.lock"):
+            if self.state.get("pending") or not self.provider.storage_suspended():
+                return False
+            self.state.pop("last_error", None)
+            self.state.pop("ffmpeg_discovery", None)
+            self.state["status"] = "deferred"
+            self.state["last_check"] = {
+                "checked_at": now(), "status": "blocked",
+                "checks": [dict(STORAGE_SUSPENDED_CHECK)],
+                "release_gate": {"status": "blocked"},
+            }
+            self.save(durable=True)
+            return True
+
     def release(self, *, force=False):
         with process_lock(self.root / ".autocura" / "update.lock"):
             self.recover()
@@ -1761,6 +1800,20 @@ class AutoCura:
             return self.state
 
 
+def storage_retry_deferred(state):
+    """Leave the daily check enabled and bound the wait if its schedule is delayed."""
+    if state.get("status") != "deferred" or state.get("pending"):
+        return False
+    try:
+        check = state["last_check"]
+        checked = datetime.fromisoformat(check["checked_at"])
+        age = datetime.now(timezone.utc) - checked
+        return (timedelta(0) <= age < timedelta(hours=24)
+                and check["checks"] == [STORAGE_SUSPENDED_CHECK])
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return False
+
+
 def check_updates(root, dependencies=None):
     """Read official release metadata without deployment or account credentials."""
     state = read_json(Path(root) / ".autocura" / "state.json", {})
@@ -1770,15 +1823,18 @@ def check_updates(root, dependencies=None):
     pending = bool(state.get("pending"))
     changed = sorted(name for name, version in latest.items()
                      if state.get("versions", {}).get(name) != version)
-    required = pending or bool(changed) and not blocked
-    return {"status": "recovery_required" if pending else "quarantined" if blocked else "update_available" if changed else "unchanged",
+    deferred = storage_retry_deferred(state)
+    required = pending or bool(changed) and not blocked and not deferred
+    status = ("recovery_required" if pending else "quarantined" if blocked else
+              "storage_deferred" if deferred else "update_available" if changed else "unchanged")
+    return {"status": status,
             "required": required, "componentsChanged": changed, "checkedAt": now(),
             "ffmpegMetadataDeferred": getattr(resolver, "ffmpeg_metadata_deferred", False)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("release", "rollback", "test", "check-updates"))
+    parser.add_argument("command", choices=("release", "rollback", "test", "check-updates", "check-storage"))
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--force", action="store_true", help="Manually retest quarantined versions.")
     arguments = parser.parse_args()
@@ -1791,6 +1847,21 @@ def main():
         provider = Vercel(root)
         checkpoint = RepositoryCheckpoint(root) if arguments.command != "test" or os.environ.get("GITHUB_TOKEN") else None
         manager = AutoCura(root, provider, checkpoint=checkpoint)
+        if arguments.command == "check-storage":
+            deferred = manager.defer_for_storage()
+            print(json.dumps({"release_deferred": deferred}))
+            if os.environ.get("GITHUB_OUTPUT"):
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                    print("deferred=" + str(deferred).lower(), file=output)
+            if deferred:
+                message = ("Publicação adiada. A Vercel suspendeu o Blob por limite de uso. "
+                           "Os testes de produção continuam obrigatórios. O AutoCura tentará novamente "
+                           "na verificação diária ou no próximo acionamento manual.")
+                print("::warning::" + message)
+                if os.environ.get("GITHUB_STEP_SUMMARY"):
+                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                        print("### Onda AutoCura\n\n" + message, file=summary)
+            return 0
         if arguments.command == "release":
             result = manager.release(force=arguments.force)
         elif arguments.command == "rollback":

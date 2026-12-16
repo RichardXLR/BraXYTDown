@@ -206,6 +206,19 @@ def test_successful_workflow_does_not_hide_failed_compatibility_report(monkeypat
     assert result['current_versions'] == [] and len(result['failed_checks']) == 1
 
 
+def test_storage_preflight_is_not_proof_of_a_successful_release(monkeypatch):
+    payload = report()
+    payload.update(state='deferred', last_check={
+        'status': 'blocked', 'release_gate': {'status': 'blocked'},
+        'checks': [{'name': 'storage_availability', 'status': 'blocked', 'code': 'batch_storage_suspended'}]})
+    evidence(monkeypatch, [run()], payload)
+    result = maintenance.inspect_maintenance()
+    assert result['state'] == 'attention_required' and not result['automated']
+    assert 'adiada' in result['message'] and 'Vercel Blob' in result['message']
+    assert result['current_versions'] == [] and result['release_gate']['status'] == 'blocked'
+    assert 'limite' in result['checks'][0]['message'] and result['check_summary']['passed'] == 0
+
+
 def test_queue_and_batch_diagnostics_have_safe_specific_labels(monkeypatch):
     payload = report()
     payload['last_check']['checks'] = [

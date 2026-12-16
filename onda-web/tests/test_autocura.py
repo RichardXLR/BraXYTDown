@@ -1898,6 +1898,102 @@ def test_machine_credential_flow_uses_the_installed_official_sdk_surface_without
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("override, expected", [
+    ({}, True),
+    ({"billingState": "active", "status": "available"}, False),
+    ({"usageQuotaExceeded": False}, False),
+    ({"usageQuotaExceeded": "true"}, False),
+    ({"id": "store_other"}, False),
+    ({"projectId": "prj_other"}, False),
+    ({"type": "other"}, False),
+])
+def test_storage_preflight_requires_confirmed_quota_for_the_project(tmp_path, monkeypatch, override, expected):
+    monkeypatch.setenv("VERCEL_TOKEN", "test")
+    monkeypatch.setenv("VERCEL_PROJECT_ID", "prj_test")
+    monkeypatch.setenv("VERCEL_ORG_ID", "team_test")
+    env = tmp_path / ".vercel" / ".env.production.local"
+    env.parent.mkdir()
+    env.write_text('BLOB_READ_WRITE_TOKEN="ignored"\nONDA_ACCOUNT_BLOB_STORE_ID="store_test"\n')
+    provider = Vercel(tmp_path)
+    calls = []
+
+    def api(path):
+        calls.append(path)
+        return {"store": {"id": "store_test", "type": "blob", "projectId": "prj_test",
+                          "status": "limits-exceeded-suspended", "usageQuotaExceeded": True,
+                          "billingState": "suspended", **override}}
+
+    monkeypatch.setattr(provider, "api", api)
+    assert provider.storage_suspended() is expected
+    assert calls == ["/storage/stores/store_test"]
+    env.write_text('ONDA_ACCOUNT_BLOB_STORE_ID="store_x/../other"\n')
+    assert not provider.storage_suspended() and len(calls) == 1
+    env.write_text("ONDA_ACCOUNT_BLOB_STORE_ID=store_test\n")
+
+    def unavailable(path):
+        raise CureError("http_403")
+
+    monkeypatch.setattr(provider, "api", unavailable)
+    assert not provider.storage_suspended()
+
+
+def test_deferred_release_keeps_production_then_runs_both_gates_on_resume(factory, tmp_path):
+    from scripts.autocura import check_updates
+    manager, provider, events, records = factory()
+    provider.storage_suspended = lambda: True
+    manager.state.update(active=OLD, versions={"yt-dlp": "old"}, last_error="http_403")
+    assert manager.defer_for_storage() is True
+    assert events == ["checkpoint:deferred"] and provider.active == OLD
+    assert records[-1]["active"] == OLD and not records[-1]["quarantine"]
+    assert "last_error" not in records[-1] and (tmp_path / "requirements.txt").read_text() == PINS
+    report = json.loads((tmp_path / "public" / "autocura.json").read_text())
+    assert report["state"] == "deferred" and report["last_check"]["release_gate"]["status"] == "blocked"
+    watch = check_updates(tmp_path, manager.dependencies)
+    assert watch["status"] == "storage_deferred" and not watch["required"]
+    manager, provider, events, records = factory()
+    provider.storage_suspended = lambda: False
+    assert manager.defer_for_storage() is False
+    assert manager.release()["status"] == "passed"
+    assert events.index("test:dpl_candidate") < events.index("promote")
+    assert events.count("test:dpl_candidate") == 2
+    assert provider.active == NEW
+
+
+def test_storage_cooldown_expires_and_never_delays_recovery(factory, tmp_path):
+    from scripts.autocura import check_updates
+    manager, provider, events, records = factory()
+    provider.storage_suspended = lambda: True
+    assert manager.defer_for_storage()
+    for timestamp in ("invalid", "2000-01-01T00:00:00+00:00", "2099-01-01T00:00:00+00:00"):
+        manager.state["last_check"]["checked_at"] = timestamp
+        manager.save()
+        assert check_updates(tmp_path, manager.dependencies)["required"]
+    assert manager.defer_for_storage()
+    manager.state["pending"] = {"candidate": NEW, "previous": OLD}
+    manager.save()
+    assert not manager.defer_for_storage()
+    assert check_updates(tmp_path, manager.dependencies)["status"] == "recovery_required"
+
+
+def test_storage_cli_persists_a_blocked_report_before_skipping_staging(factory, monkeypatch, tmp_path, capsys):
+    from scripts import autocura
+    manager, provider, events, records = factory()
+    provider.storage_suspended = lambda: True
+    monkeypatch.setattr(autocura, "Vercel", lambda root: provider)
+    monkeypatch.setattr(autocura, "RepositoryCheckpoint", lambda root: manager.checkpoint)
+    monkeypatch.setattr(autocura.sys, "argv", ["autocura", "check-storage", "--root", str(tmp_path)])
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    assert autocura.main() == 0
+    assert (tmp_path / "output").read_text() == "deferred=true\n"
+    assert "Publicação adiada" in (tmp_path / "summary").read_text()
+    assert "::warning::" in capsys.readouterr().out and events == ["checkpoint:deferred"]
+    provider.storage_suspended = lambda: False
+    assert autocura.main() == 0
+    assert (tmp_path / "output").read_text().endswith("deferred=false\n")
+    assert events == ["checkpoint:deferred"]
+
+
 def test_component_watch_detects_updates_without_vercel_credentials(tmp_path):
     from scripts.autocura import check_updates
     class Latest:

@@ -84,6 +84,7 @@ def next_check():
 _COMPONENTS = {'yt-dlp': 'yt-dlp', 'deno': 'Deno', 'ffmpeg': 'FFmpeg',
                'imageio-ffmpeg': 'Distribuição FFmpeg'}
 _CHECK_LABELS = {'runtime': 'Funcionamento do serviço', 'runtime_authentication': 'Proteção das contas',
+                 'storage_availability': 'Disponibilidade do armazenamento privado',
                  'background_queue_execution': 'Execução da fila em segundo plano',
                  'persistent_batch_zip': 'Conversão em lote e integridade do ZIP',
                  'download_progress': 'Progresso e integridade do download',
@@ -96,6 +97,7 @@ _CHECK_LABELS.update({f'owned_clip_{fmt}_edited': f'Conversão de vídeo · {fmt
                       for fmt in ('mp4', 'webm', 'mkv', 'mov')})
 _CHECK_LABELS['owned_clip_mp4_muted'] = 'Vídeo sem áudio · MP4'
 _MESSAGES = {
+    'batch_storage_suspended': 'A Vercel suspendeu o armazenamento privado por limite de uso.',
     'batch_monthly_limit': 'A reserva mensal de pacotes foi atingida.',
     'batch_canary_limit': 'O AutoCura atingiu a reserva mensal de testes da fila.',
     'batch_storage_quota': 'O armazenamento da fila atingiu o limite de capacidade ou de operações.',
@@ -326,6 +328,9 @@ def _inspect_maintenance():
         # IDs must agree: an old successful report cannot validate a newer job.
         if result['pending'] is not None:
             result.update(state='attention_required', message='Há uma atualização ou recuperação aguardando confirmação. O AutoCura precisa concluir esse registro antes de publicar outra versão.')
+        elif (result['evidence']['matches_latest_run'] and report.get('state') == 'deferred'
+              and any(check['code'] == 'batch_storage_suspended' for check in result['checks'])):
+            result.update(state='attention_required', message='Publicação adiada por limite de uso do Vercel Blob. O AutoCura vai consultar a cota novamente na verificação diária.')
         elif result['failure'] is not None:
             result.update(state='attention_required', message='O relatório registrou uma falha de manutenção. Consulte os detalhes e a execução no GitHub.')
         elif (report.get('automation_enabled') is True and result['evidence']['matches_latest_run']

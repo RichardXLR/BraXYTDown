@@ -14,6 +14,8 @@ on:
       - 'onda-web/scripts/component-watch-requirements.txt'
       - 'onda-web/api/batch_canary.py'
       - 'onda-web/api/batch_probe.py'
+      - 'onda-web/api/batch_store.py'
+      - 'onda-web/api/batch_worker.py'
       - 'onda-web/api/maintenance.py'
   schedule:
     - cron: '23 5 * * *'
@@ -87,7 +89,19 @@ jobs:
         run: |
           python -c "import os, sys; sys.exit(0 if os.environ.get('CLERK_AUTOCURA_MACHINE_SECRET_KEY', '').strip() else 'AutoCura requires the CLERK_AUTOCURA_MACHINE_SECRET_KEY repository secret.')"
           vercel pull --yes --environment=production
+      - name: Check the production Blob quota before staging a release
+        id: storage
+        if: (inputs.command || 'release') == 'release'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_n6dJgfB2eKLbYATPalhDgptx' }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_uFRebtKoS8lCrM9fqxXMJkgYDGfr' }}
+          AUTOCURA_REPOSITORY_SUBDIRECTORY: onda-web
+          AUTOCURA_YOUTUBE_POLICY: baseline
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/autocura.py check-storage
       - name: Build an immutable candidate, verify it, and promote or recover
+        if: steps.storage.outputs.deferred != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           CLERK_AUTOCURA_MACHINE_SECRET_KEY: ${{ secrets.CLERK_AUTOCURA_MACHINE_SECRET_KEY }}
