@@ -847,8 +847,9 @@ def verify_batch_zip(content, file):
 
 
 class DeploymentChecks:
-    def __init__(self, http=None, canaries=None, bypass=None, audio_canary_url=None, youtube_audio_canary_url=None, video_canary_url=None, youtube_policy=None, machine_credentials=None, project_id=None):
+    def __init__(self, http=None, canaries=None, bypass=None, audio_canary_url=None, youtube_audio_canary_url=None, video_canary_url=None, youtube_policy=None, machine_credentials=None, project_id=None, require_batches=False):
         self.http = http or HTTP()
+        self.require_batches = require_batches
         self.canaries = list(CANARIES if canaries is None else canaries)
         self.bypass = bypass or os.environ.get("VERCEL_AUTOMATION_BYPASS_SECRET")
         self.audio_canary_url = audio_canary_url or os.environ.get("AUTOCURA_AUDIO_CANARY_URL")
@@ -958,16 +959,27 @@ class DeploymentChecks:
         }
         return self.platform_baseline
 
-    def poll_background(self, url, headers):
-        """Retry only a read of the same receipt, never submit a duplicate job."""
-        for attempt in range(3):
+    def background_receipts(self, url, headers, seconds):
+        """Poll only the same receipt. Each GET consumes a private Blob read."""
+        deadline = time.monotonic() + seconds
+        delay, retries = 2, 2
+        while (remaining := deadline - time.monotonic()) > 1:
+            # Allow the worker to start before reading. Keep a final poll near
+            # the deadline, with retries sharing the same time and read budget.
+            time.sleep(min(delay, remaining - 1))
+            delay = min(delay * 2, 20)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
-                return self.http.json(url, headers=headers, timeout=20)
+                result = self.http.json(url, headers=headers, timeout=min(20, remaining))
             except CureError as error:
-                if attempt == 2 or (str(error) not in BACKGROUND_TRANSIENT
-                                    and str(error) not in {"not_found", "batch_not_found", "http_404"}):
+                if not retries or (str(error) not in BACKGROUND_TRANSIENT
+                                   and str(error) not in {"not_found", "batch_not_found", "http_404"}):
                     raise
-                time.sleep(2 ** attempt)
+                retries -= 1
+                continue
+            yield result
 
     def verify_queue(self, base, headers):
         url = base + "/api/background/probe"
@@ -975,14 +987,11 @@ class DeploymentChecks:
                                headers=headers, timeout=30)
         if not isinstance(probe, dict) or not re.fullmatch(r"[a-f0-9]{32}", probe.get("id", "")):
             raise CureError("background_queue_probe_invalid")
-        deadline = time.monotonic() + 120
-        while time.monotonic() < deadline:
-            result = self.poll_background(url + "?id=" + probe["id"], headers)
+        for result in self.background_receipts(url + "?id=" + probe["id"], headers, 120):
             if result.get("completed") is True:
                 return {}
             if result.get("completed") is not False:
                 raise CureError("background_queue_probe_invalid")
-            time.sleep(2)
         raise CureError("background_queue_probe_timeout")
 
     def verify_batch(self, base, headers):
@@ -993,9 +1002,8 @@ class DeploymentChecks:
         if not re.fullmatch(r"[a-f0-9]{32}", identity):
             raise CureError("batch_canary_invalid")
         receipt = url + "?id=" + identity
-        deadline = time.monotonic() + 180
-        while time.monotonic() < deadline:
-            result = self.poll_background(receipt, headers)["batch"]
+        for response in self.background_receipts(receipt, headers, 180):
+            result = response["batch"]
             if result.get("id") != identity:
                 raise CureError("batch_canary_invalid")
             if result["status"] == "ready":
@@ -1008,7 +1016,6 @@ class DeploymentChecks:
                                 else "batch_canary_processing_failed")
             if result["status"] not in {"queued", "running", "packing"}:
                 raise CureError("batch_canary_invalid")
-            time.sleep(2)
         raise CureError("batch_canary_timeout")
 
     def background_checks(self, health, base, headers):
@@ -1021,6 +1028,8 @@ class DeploymentChecks:
              "persistent_batch_zip", self.verify_batch, "batch_canary_failed"),
         ):
             if not enabled:
+                if self.require_batches:
+                    checks.append({"name": name, "status": "failed", "code": "batch_not_configured"})
                 continue
             try:
                 inspection = verify(base, headers)
@@ -1500,7 +1509,8 @@ class AutoCura:
             parsed = urllib.parse.urlsplit(canary.get("url", ""))
             if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
                 raise CureError("invalid_canary_configuration")
-        self.checks = checks or DeploymentChecks(canaries=canaries)
+        self.checks = checks or DeploymentChecks(
+            canaries=canaries, require_batches=os.environ.get("AUTOCURA_REQUIRE_BATCHES") == "true")
         self.checkpoint = checkpoint
         self.path = root / ".autocura" / "state.json"
         self.state = read_json(self.path, {"schema": 2, "status": "unconfigured", "quarantine": [], "history": []})

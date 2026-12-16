@@ -379,7 +379,9 @@ def test_python_sdk_duplicate_ack_is_not_reported_as_queue_failure(monkeypatch):
 
 def test_autocura_canary_isolated_from_exhausted_user_budget(batch_environment, monkeypatch):
     """Reproduce December's 15 x 78 reservations, then run a real two-tone ZIP."""
-    from api import batch_canary
+    from api import batch_canary, batch_notifications
+    monkeypatch.setattr(batch_notifications, 'subscriptions_path',
+                        lambda owner: pytest.fail('Machine jobs have no push subscriptions'))
     from api.batch_probe import CANONICAL_ORIGIN
     files, sent = batch_environment
     monkeypatch.setenv('VERCEL_DEPLOYMENT_ID', 'dpl_fixture')

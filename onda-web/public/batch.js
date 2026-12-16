@@ -9,6 +9,7 @@
   const labels = { queued: 'Na fila', running: 'Preparando arquivos', packing: 'Montando e verificando ZIP', ready: 'ZIP disponível', failed: 'Pacote não concluído', cancelled: 'Cancelado' };
   const stages = { extracting: 'Extraindo informações', downloading: 'Transferindo mídia', converting: 'Convertendo e ajustando', delivering: 'Guardando no servidor', ready: 'Arquivo pronto', recoverable_failure: 'Tentando recuperar' };
   let jobs = [], polling = null, generation = 0, request = null, identity = null, fingerprint = null, submitting = false;
+  let checking = false, pollFailures = 0;
   const signedIn = () => window.OndaAuth.signedIn && window.Clerk.user?.id === owner;
   const bytes = value => window.OndaDownloadEstimate.formatBytes(value);
   const message = text => { $('batch-message').textContent = text; };
@@ -66,7 +67,7 @@
         retryIdentities.set(job.id, { key, signature });
         const response = await api(`/api/batches/${job.id}/retry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...options, idempotencyKey: key }) });
         const data = await response.json(); if (!signedIn()) return;
-        retryIdentities.delete(job.id); jobs = [data.batch, ...jobs.filter(row => row.id !== data.batch.id)]; render(); schedule(); message('Somente os arquivos pendentes foram enviados com os ajustes atuais.');
+        pollFailures = 0; retryIdentities.delete(job.id); jobs = [data.batch, ...jobs.filter(row => row.id !== data.batch.id)]; render(); schedule(); message('Somente os arquivos pendentes foram enviados com os ajustes atuais.');
       }));
       actions.append(action(active.has(job.status) ? 'Cancelar pacote' : 'Remover pacote', async () => { await api(`/api/batches/${job.id}`, { method: 'DELETE' }); jobs = jobs.filter(row => row.id !== job.id); render(); message('Pacote removido da sua fila.'); }));
       card.append(actions, node('p', `Disponível até ${new Date(job.expires * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`, 'batch-note'));
@@ -77,20 +78,36 @@
   }
   function schedule() {
     clearTimeout(polling);
-    if (signedIn() && jobs.some(job => active.has(job.status))) polling = setTimeout(poll, document.hidden ? 60000 : 20000);
+    if (!signedIn() || pollFailures >= 5 || !jobs.some(job => active.has(job.status))) return;
+    const interval = document.hidden ? 60000 : 20000;
+    polling = setTimeout(poll, Math.min(300000, interval * 2 ** pollFailures));
   }
   async function poll() {
-    if (!signedIn()) return;
+    if (!signedIn() || checking) return;
+    const token = generation;
+    checking = true;
     try {
       for (const job of [...jobs].filter(row => active.has(row.status))) {
-        const response = await api(`/api/batches/${job.id}`, { cache: 'no-store' });
-        const data = await response.json();
-        if (!signedIn()) return;
-        jobs = jobs.map(row => row.id === job.id ? data.batch : row);
+        try {
+          const response = await api(`/api/batches/${job.id}`, { cache: 'no-store' });
+          const data = await response.json();
+          if (!signedIn() || token !== generation) return;
+          jobs = jobs.map(row => row === job ? data.batch : row);
+        } catch (error) {
+          if (!signedIn() || token !== generation) return;
+          if (error.status !== 404 && error.status !== 410) throw error;
+          jobs = jobs.filter(row => row !== job);
+          retryIdentities.delete(job.id);
+        }
       }
+      pollFailures = 0;
       render(true);
-    } catch (error) { if (error.name !== 'AbortError') message('A conexão com a fila foi interrompida. O servidor continua; use “Atualizar fila”.'); }
-    finally { schedule(); }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        pollFailures++;
+        message('A conexão com a fila foi interrompida. Use “Atualizar fila” para tentar novamente.');
+      }
+    } finally { checking = false; schedule(); }
   }
   async function refresh() {
     const token = ++generation;
@@ -98,7 +115,7 @@
     const response = await api('/api/batches', { signal: request.signal, cache: 'no-store' });
     const data = await response.json();
     if (token !== generation || !signedIn()) return;
-    jobs = data.batches; render(); schedule();
+    pollFailures = 0; jobs = data.batches; render(); schedule();
   }
   async function enqueue() {
     if (submitting) return;
@@ -115,7 +132,7 @@
       const data = await response.json();
       if (!signedIn()) return;
       jobs = [data.batch, ...jobs.filter(row => row.id !== data.batch.id)];
-      identity = null; fingerprint = null; $('batch-links').value = ''; render(); schedule();
+      pollFailures = 0; identity = null; fingerprint = null; $('batch-links').value = ''; render(); schedule();
       message('Pacote aceito. Você pode fechar a página e voltar à mesma conta para salvar o ZIP.');
     } catch (error) { if (error.name !== 'AbortError') message(error.message); }
     finally { submitting = false; $('batch-add').disabled = false; }

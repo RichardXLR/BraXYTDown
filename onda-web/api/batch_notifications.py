@@ -223,7 +223,7 @@ async def deliver_ready(owner, batch, generation):
         if error.status == 404:
             return
         raise
-    if (value.get('generation') != generation or value['status'] != 'ready'
+    if ('canaryDeployment' in value or value.get('generation') != generation or value['status'] != 'ready'
             or value['expires'] <= time.time() or value.get('notification', {}).get('complete')):
         return
     path = subscriptions_path(owner)

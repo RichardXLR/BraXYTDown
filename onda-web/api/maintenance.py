@@ -98,6 +98,7 @@ _CHECK_LABELS.update({f'owned_clip_{fmt}_edited': f'Conversão de vídeo · {fmt
 _CHECK_LABELS['owned_clip_mp4_muted'] = 'Vídeo sem áudio · MP4'
 _MESSAGES = {
     'batch_storage_suspended': 'A Vercel suspendeu o armazenamento privado por limite de uso.',
+    'batch_not_configured': 'O servidor não confirmou a configuração obrigatória da fila.',
     'batch_monthly_limit': 'A reserva mensal de pacotes foi atingida.',
     'batch_canary_limit': 'O AutoCura atingiu a reserva mensal de testes da fila.',
     'batch_storage_quota': 'O armazenamento da fila atingiu o limite de capacidade ou de operações.',

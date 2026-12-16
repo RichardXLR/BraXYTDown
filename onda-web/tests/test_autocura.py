@@ -2077,7 +2077,45 @@ def test_background_gate_limits_never_promote_or_poison_versions(monkeypatch, fa
     assert bool(state['quarantine']) == (expected == 'failed')
 
 
-def test_corrupt_zip_is_a_failed_check_not_an_uncaught_exception():
+def test_queue_and_zip_cannot_disappear_from_production_health(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTOCURA_REQUIRE_BATCHES", "true")
+    checks = AutoCura(tmp_path, FakeProvider([])).checks
+    results = checks.background_checks({"persistentBatches": {"configured": False}}, NEW["url"], {})
+    assert [r["name"] for r in results] == ["background_queue_execution", "persistent_batch_zip"]
+    assert all(r["code"] == "batch_not_configured" and r["status"] == "failed" for r in results)
+    assert checks.report(results)["status"] == "failed"
+
+
+def test_stalled_background_jobs_have_bounded_reads_and_no_duplicate_submissions(monkeypatch):
+    from scripts import autocura
+    from types import SimpleNamespace
+    clock = [0]
+    monkeypatch.setattr(autocura, "time", SimpleNamespace(
+        monotonic=lambda: clock[0], sleep=lambda delay: clock.__setitem__(0, clock[0] + delay)))
+
+    class Waiting(BackgroundHTTP):
+        def json(self, url, **options):
+            if options.get("method") == "POST":
+                return super().json(url, **options)
+            self.polls += 1
+            if self.polls == 1:
+                raise CureError("http_503")
+            if "/probe?" in url:
+                return {"completed": False}
+            return {"batch": {"id": "b" * 32, "status": "running"}}
+
+    http = Waiting()
+    checks = DeploymentChecks(http)
+    with pytest.raises(CureError, match="background_queue_probe_timeout"):
+        checks.verify_queue(NEW["url"], {})
+    assert http.polls == 9 and 118 <= clock[0] <= 120
+    with pytest.raises(CureError, match="batch_canary_timeout"):
+        checks.verify_batch(NEW["url"], {})
+    assert http.polls == 21 and 296 <= clock[0] <= 300 and len(http.posts) == 2
+
+
+def test_corrupt_zip_is_a_failed_check_not_an_uncaught_exception(monkeypatch):
+    monkeypatch.setattr('scripts.autocura.time.sleep', lambda _: None)
     checks = DeploymentChecks(BackgroundHTTP(corrupt=True))
     assert checks.background_checks({'persistentBatches': {'configured': True}}, NEW['url'], {}) == [
         {'name': 'persistent_batch_zip', 'status': 'failed', 'code': 'batch_canary_integrity_failed'}]

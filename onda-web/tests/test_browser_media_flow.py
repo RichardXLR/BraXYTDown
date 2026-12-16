@@ -9,6 +9,7 @@ import json
 import mimetypes
 import os
 from pathlib import Path
+import socket
 import threading
 from urllib.parse import urlsplit,parse_qs
 import pytest
@@ -61,6 +62,14 @@ def media_server(monkeypatch):
             response=Response(path.open('rb'),request.url,{'Content-Type':mimetypes.guess_type(str(path))[0] or 'video/mp4','Content-Length':str(path.stat().st_size),'ETag':'"owned-fixture"'},200)
             return security.BoundedResponse(response,self.guard)
     monkeypatch.setattr(engine,'direct_handler',Transport)
+    # The owned clips come from disk. Keep DNS local to this transport double
+    # while preserving the URL checks and the normal resolver for other hosts.
+    resolve = security._resolve
+    def owned_dns(host, port, guard=None):
+        if host == 'ondaittoux.online':
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port))]
+        return resolve(host, port, guard)
+    monkeypatch.setattr(security, '_resolve', owned_dns)
     client=TestClient(index.app)
     class Handler(SimpleHTTPRequestHandler):
         def log_message(self,*args):pass

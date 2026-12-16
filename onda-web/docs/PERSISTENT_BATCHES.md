@@ -41,6 +41,10 @@ O orçamento mensal usa contadores separados. Cada teste de lote reserva dez ope
 
 O AutoCura verifica o tamanho e o SHA-256 da resposta, o CRC do ZIP e a decodificação dos dois MP3. Falta de capacidade ou indisponibilidade temporária impede a promoção e fica registrada como bloqueio. Um ZIP corrompido continua reprovando a versão. A repetição de uma consulta de estado nunca envia outro pacote.
 
+Cada leitura de estado também usa a franquia de solicitações simples do Blob. O AutoCura espera dois segundos para a primeira leitura e aumenta o intervalo até 20 segundos. Nos prazos de dois minutos para a fila e três para o pacote, são no máximo 9 e 12 consultas de estado, respectivamente. O processamento, a entrega e a limpeza usam operações adicionais. Os pacotes de manutenção não consultam inscrições de Web Push.
+
+O navegador para de consultar pacotes quando o servidor confirma que foram removidos ou expiraram. Falhas temporárias aumentam o intervalo entre consultas. Depois de cinco falhas consecutivas, a aba suspende as consultas agendadas. O botão **Atualizar fila** permite retomar imediatamente.
+
 ## Verificação
 
 Testes automatizados verificam processamento após fechar a requisição, múltiplas invocações, FFmpeg com mídia própria, ZIP e integridade, isolamento entre usuários, cifragem e adulteração, idempotência, cancelamento, lease expirado, recuperação temporária, falhas de autorização e repetição exclusiva dos pendentes.

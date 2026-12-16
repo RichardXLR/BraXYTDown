@@ -115,6 +115,7 @@ jobs:
           # Keep a known, identical YouTube IP block visible. This never skips
           # a new extraction failure or any converter/application regression.
           AUTOCURA_YOUTUBE_POLICY: baseline
+          AUTOCURA_REQUIRE_BATCHES: 'true'
           AUTOCURA_REPOSITORY_SUBDIRECTORY: onda-web
           AUTOCURA_PRODUCTION_URL: https://onda-audio.vercel.app
           AUTOCURA_PRODUCTION_ALIASES: ondaittoux.online,www.ondaittoux.online

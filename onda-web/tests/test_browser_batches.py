@@ -2,6 +2,7 @@
 import io
 import zipfile
 import json
+import re
 import pytest
 from api import batch_notifications as push
 from test_browser_media_flow import media_browser, media_server, SDK
@@ -55,6 +56,47 @@ def test_server_finishes_after_page_closes_and_returning_user_saves_zip(media_br
         page.get_by_role('button',name='Remover pacote').click()
         page.wait_for_function("() => document.getElementById('batch-list').textContent.includes('Sua fila está vazia')")
         assert not errors
+
+
+@pytest.mark.parametrize('status', [404, 410, 503])
+def test_polling_stops_on_expiry_and_limits_outage_reads(media_browser, media_server, batch_environment, status):
+    origin, _ = media_server
+    calls = []
+    def unavailable(route):
+        calls.append(route.request.url)
+        route.fulfill(status=status, json={'error': 'Teste de indisponibilidade'})
+
+    with media_browser.new_context(reduced_motion='reduce', service_workers='block') as context:
+        context.route('https://*.clerk.accounts.dev/**', lambda route: route.fulfill(
+            status=200, content_type='text/javascript', body=SDK))
+        context.add_init_script("""(() => {
+          const timer = window.setTimeout;
+          window.setTimeout = (fn, delay, ...args) => {
+            if (fn.name !== 'poll') return timer(fn, delay, ...args);
+            window.nextPoll = {fn, delay};
+            return -1;
+          };
+          window.pollOnce = async () => {
+            const {fn} = window.nextPoll;
+            window.nextPoll = null;
+            await fn();
+            return window.nextPoll?.delay ?? null;
+          };
+        })()""")
+        page = open_studio(context, origin)
+        page.route(re.compile(r'/api/batches/[a-f0-9]{32}$'), unavailable)
+        page.locator('#batch-links').fill('https://ondaittoux.online/canary.wav')
+        page.locator('#batch-add').click()
+        page.wait_for_function("() => window.nextPoll?.delay === 20000")
+        if status in (404, 410):
+            assert page.evaluate('window.pollOnce()') is None and len(calls) == 1
+            assert 'Sua fila está vazia' in page.locator('#batch-list').inner_text()
+        else:
+            waits = [page.evaluate('window.pollOnce()') for _ in range(5)]
+            assert waits == [40000, 80000, 160000, 300000, None] and len(calls) == 5
+            assert 'Na fila' in page.locator('#batch-list').inner_text()
+            page.locator('#batch-refresh').click()
+            page.wait_for_function("() => window.nextPoll?.delay === 20000")
 
 
 @pytest.mark.parametrize('permission', ['granted', 'denied', 'unavailable', 'restore', 'rejected'])

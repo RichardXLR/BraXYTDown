@@ -1,6 +1,6 @@
 'use strict';
 // BEGIN GENERATED SHELL
-const CACHE_VERSION = "25287a2d50f6954a6cc1c3c1";
+const CACHE_VERSION = "6cd69481192eadae61e14d7a";
 const SHELL = {
   "/accessibility.css": "977ab1f2b9a9dfb8c7a95ccf939ab639e98195533fccd0e63db55f9ab13afda8",
   "/account.css": "a538da08271e58b97006a624f78cfc366e469c4d3d213f522bb73481c707070a",
@@ -15,7 +15,7 @@ const SHELL = {
   "/atelier.css": "901178223c417a8db9896b2f46ae5a94b7e21e686ed97e5c7c032aa2274b7e8b",
   "/batch-notifications.js": "09cc3f11cf2b3d736e4037ee667b1ba33d0d5ecae2d6e30165431e0964d1ba90",
   "/batch.css": "eac5f6421e9ddfc776416037714857755e6b8494bda9c37cfcab9de2c74ff557",
-  "/batch.js": "7eaf63fa205ad7e1c82759e5312ddf4afa81c10fa553fe622be26050710dad51",
+  "/batch.js": "1478ebfb15649570e052e6c9e952203e0b57bcc4389b3f3786f9162c133c9899",
   "/brand.css": "e77a5037d6129f2ac9002f2c302ef4c3023b57c778947a47746117a20d34ade5",
   "/clarity.css": "75567a476910527bea8f77a9353415488af3ed23fb3168a7732f83edf428d1ed",
   "/clerk-portuguese.js": "5213adeb2db8f7e455ef15afe48a48bf28888049bd0b29689b1cc0f711b2ca34",
