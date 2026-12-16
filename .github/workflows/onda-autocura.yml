@@ -1,6 +1,20 @@
 name: Onda AutoCura 3.0
 
 on:
+  # Check changes to the updater on main. Generated reports and locks are
+  # deliberately excluded so the release journal cannot trigger a new run.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/onda-autocura.yml'
+      - '.github/workflows/onda-update-watch.yml'
+      - 'onda-web/scripts/autocura.py'
+      - 'onda-web/scripts/ffmpeg_runtime.py'
+      - 'onda-web/scripts/configure_auth.py'
+      - 'onda-web/scripts/component-watch-requirements.txt'
+      - 'onda-web/api/batch_canary.py'
+      - 'onda-web/api/batch_probe.py'
+      - 'onda-web/api/maintenance.py'
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
@@ -49,7 +63,9 @@ jobs:
           python -m pip install -r requirements.txt
           # Build with production dependencies before pytest installs packaging.
           python scripts/package_runtime.py
-          python -m pip install pytest==8.4.2 httpx==0.28.1
+          # HTTPX is already pinned and hash-checked in requirements.txt.
+          python -m pip install pytest==8.4.2
+          python -m pip check
           python -m pytest -q
           npm install -g vercel@62.7.0
       - name: Bind Clerk authentication to the server

@@ -148,3 +148,36 @@ def test_failed_candidate_restores_ffmpeg_manifest_alongside_python_pins(tmp_pat
     manager.dependencies.prepare=update
     manager.release()
     assert lock.read_bytes()==original
+
+
+@pytest.mark.parametrize('status, remaining, allowed', [
+    (403, '0', True), (429, '0', True), (403, '10', False), (403, None, False), (500, '0', False),
+])
+def test_only_confirmed_github_quota_keeps_active_attested_build(tmp_path, monkeypatch, status, remaining, allowed):
+    import urllib.error
+    lock = {**manifest(), 'binarySha256': 'b'*64}
+    autocura.atomic_json(tmp_path/'.autocura/state.json', {
+        'active': {'id': 'dpl_verified'}, 'versions': {f.COMPONENT: lock['version']}})
+    class Limited:
+        def open(self, request, **options):
+            assert request.full_url == f.API and not request.has_header('Authorization')
+            headers = {'X-RateLimit-Remaining': remaining} if remaining is not None else {}
+            raise urllib.error.HTTPError(request.full_url, status, 'denied', headers, io.BytesIO(b'{}'))
+    monkeypatch.setattr('urllib.request.build_opener', lambda *_: Limited())
+    resolver = autocura.DependencyCandidate(tmp_path)
+    if not allowed:
+        with pytest.raises(autocura.CureError, match=f'http_{status}'):
+            resolver.resolve_ffmpeg(lock)
+        assert not resolver.ffmpeg_metadata_deferred
+        return
+    assert resolver.resolve_ffmpeg(lock) == lock
+    assert resolver.ffmpeg_metadata_deferred
+    with pytest.raises(autocura.CureError, match='ffmpeg_metadata_rate_limited'):
+        resolver.resolve_ffmpeg(manifest())
+    with pytest.raises(autocura.CureError, match='ffmpeg_manifest_invalid'):
+        resolver.resolve_ffmpeg({**lock, 'sha256': 'invalid'})
+    autocura.atomic_json(tmp_path/'.autocura/state.json', {
+        'active': {'id': 'dpl_verified'}, 'versions': {f.COMPONENT: 'different'}})
+    with pytest.raises(autocura.CureError, match='ffmpeg_metadata_rate_limited'):
+        resolver.resolve_ffmpeg(lock)
+    assert not resolver.ffmpeg_metadata_deferred

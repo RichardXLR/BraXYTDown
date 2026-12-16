@@ -154,6 +154,10 @@ class HTTP:
                     raise CureError("response_too_large")
                 return content, response.headers
         except urllib.error.HTTPError as exc:
+            if (url == ffmpeg_binary.API and exc.code in (403, 429)
+                    and (exc.headers or {}).get("X-RateLimit-Remaining") == "0"):
+                exc.close()
+                raise CureError("ffmpeg_metadata_rate_limited", http_status=exc.code) from None
             # API error codes are useful for distinguishing platform blocks from
             # a broken converter. Never propagate raw error bodies or cookies.
             try:
@@ -224,6 +228,7 @@ class DependencyCandidate:
         self.http = http or HTTP()
         self.resolved_versions = None
         self.binary_candidate = None
+        self.ffmpeg_metadata_deferred = False
 
     def pinned_components(self):
         """Read reviewed pins, including transitives in a generated hash lock."""
@@ -242,6 +247,27 @@ class DependencyCandidate:
         if not set(TOOLS).issubset(pins):
             raise CureError("tool_pin_missing")
         return pins
+
+    def resolve_ffmpeg(self, pinned):
+        # A shared anonymous GitHub quota can run out independently of PyPI.
+        # Only a confirmed limit may defer discovery. Require the exact active
+        # version, both hashes and the normal installer/runtime checks.
+        self.ffmpeg_metadata_deferred = False
+        try:
+            try:
+                return ffmpeg_binary.latest(self.http)
+            except CureError as error:
+                if str(error) != "ffmpeg_metadata_rate_limited" or error.http_status not in (403, 429):
+                    raise
+                lock = ffmpeg_binary.validate(pinned)
+                state = read_json(self.root / ".autocura" / "state.json", {})
+                if (not lock.get("binarySha256") or not state.get("active")
+                        or state.get("versions", {}).get(ffmpeg_binary.COMPONENT) != lock["version"]):
+                    raise
+                self.ffmpeg_metadata_deferred = True
+                return lock
+        except ffmpeg_binary.BinaryError as exc:
+            raise CureError(str(exc)) from None
 
     def latest(self):
         self.resolved_versions = None
@@ -306,9 +332,8 @@ class DependencyCandidate:
                for name, version in parents.items()):
             raise CureError("resolved_parent_version_mismatch")
         if (self.root / ffmpeg_binary.LOCK).exists():
-            try:self.binary_candidate = ffmpeg_binary.latest(self.http)
-            except ffmpeg_binary.BinaryError as exc:raise CureError(str(exc)) from None
             pinned_binary = read_json(self.root / ffmpeg_binary.LOCK, {})
+            self.binary_candidate = self.resolve_ffmpeg(pinned_binary)
             current_match = ffmpeg_binary.ASSET.fullmatch(pinned_binary.get('asset',''))
             selected_match = ffmpeg_binary.ASSET.fullmatch(self.binary_candidate['asset'])
             if current_match and Version(selected_match[2]) < Version(current_match[2]):
@@ -1575,6 +1600,10 @@ class AutoCura:
             try:
                 self.state.pop("last_error", None)
                 versions = self.dependencies.latest()
+                if getattr(self.dependencies, "ffmpeg_metadata_deferred", False):
+                    self.state["ffmpeg_discovery"] = "rate_limited_using_verified_pin"
+                else:
+                    self.state.pop("ffmpeg_discovery", None)
                 if not force and any(item.get("versions") == versions for item in self.state.get("quarantine", [])):
                     self.state["status"] = "quarantined"
                     self.save(durable=True)
@@ -1735,14 +1764,16 @@ class AutoCura:
 def check_updates(root, dependencies=None):
     """Read official release metadata without deployment or account credentials."""
     state = read_json(Path(root) / ".autocura" / "state.json", {})
-    latest = (dependencies or DependencyCandidate(Path(root))).latest()
+    resolver = dependencies or DependencyCandidate(Path(root))
+    latest = resolver.latest()
     blocked = any(item.get("versions") == latest for item in state.get("quarantine", []))
     pending = bool(state.get("pending"))
     changed = sorted(name for name, version in latest.items()
                      if state.get("versions", {}).get(name) != version)
     required = pending or bool(changed) and not blocked
     return {"status": "recovery_required" if pending else "quarantined" if blocked else "update_available" if changed else "unchanged",
-            "required": required, "componentsChanged": changed, "checkedAt": now()}
+            "required": required, "componentsChanged": changed, "checkedAt": now(),
+            "ffmpegMetadataDeferred": getattr(resolver, "ffmpeg_metadata_deferred", False)}
 
 
 def main():
@@ -1766,7 +1797,8 @@ def main():
             result = manager.rollback()
         else:
             result = manager.test()
-        print(json.dumps({"status": result["status"], "updated_at": result.get("updated_at")}, ensure_ascii=False))
+        print(json.dumps({"status": result["status"], "updated_at": result.get("updated_at"),
+                          "ffmpeg_discovery": result.get("ffmpeg_discovery")}, ensure_ascii=False))
         successful = result["status"] == "passed" or (
             arguments.command == "rollback" and result["status"] == "rolled_back")
         return 0 if successful else 1
