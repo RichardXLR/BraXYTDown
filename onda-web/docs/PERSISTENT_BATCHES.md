@@ -11,7 +11,7 @@ As funções são ativadas sob demanda. Esta implementação oferece persistênc
 - `api/batch_worker.py`: uma etapa por invocação, lease com token, reaproveitamento dos arquivos concluídos, recuperação limitada, ZIP sem recomprimir mídia e verificação SHA-256/CRC.
 - `api/batch_subscriber.py` e `api/batch_cleanup.py`: consumidores privados com tentativas limitadas e limpeza retardada.
 - `public/batch.js`: restaurar a fila da conta, acompanhar dados reais e receber ZIP por intervalos de até 2 MiB, com retomada do intervalo interrompido e armazenamento temporário em disco quando disponível.
-- `api/batch_probe.py` e AutoCura: prova de execução da fila e canário de dois arquivos próprios com ZIP validado antes da promoção.
+- `api/batch_probe.py`, `api/batch_canary.py` e AutoCura: prova de execução da fila e canário de dois arquivos próprios com ZIP validado antes da promoção.
 
 ## Segurança e recuperação
 
@@ -30,8 +30,16 @@ Falhas temporárias têm até três tentativas de etapa, além das tentativas li
 - ZIP final de até 350 MiB (incluindo cabeçalhos), sujeito ao espaço temporário e aos limites já existentes do motor. Não constitui suporte validado a pacotes de 1 GiB.
 - Resultados disponíveis por seis horas a partir da criação. Uma mensagem retardada remove os pedidos, mídia intermediária, ZIP e a reserva de espaço. Após cancelamento, a limpeza aguarda até dez minutos para não competir com uma transferência já em execução; tarefas ainda não iniciadas podem ser limpas antes.
 - Reserva global de até 768 MiB, contando mídia intermediária e ZIP durante o empacotamento. O Blob Hobby inclui 1 GB médio/mês, 2.000 operações avançadas, 10.000 simples e 10 GB de transferência, compartilhados com o restante do aplicativo. Estes valores foram consultados na documentação vigente durante a implementação; não são armazenamento ilimitado.
-- Admissão reserva conservadoramente `30 + 24 × número de links` operações avançadas, até 1.200 reservas por mês, deixando margem para contas e manutenção. A reserva não consulta o consumo faturado real: as cotas do provedor também podem interromper operações. Receber repetidamente um ZIP consome transferência novamente.
+- Admissão reserva conservadoramente `30 + 24 × número de links` operações avançadas, até 1.200 operações reservadas por mês para os usuários. A reserva não consulta o consumo faturado real: as cotas do provedor também podem interromper operações. Receber repetidamente um ZIP consome transferência novamente.
 - `ONDA_BATCH_ENABLED=true` ativa o recurso após a configuração revisada em CI. Nenhum serviço pago ou servidor externo permanente foi contratado. Caso a franquia gratuita se esgote, novas operações são recusadas com uma mensagem de capacidade; a implementação não altera o plano.
+
+## Reserva de manutenção
+
+Apenas a rota autenticada da máquina de manutenção pode criar o teste de lote. O servidor fixa os dois trechos do tom público do Onda. O consumidor da fila confere a geração e o identificador do deploy, converte os dois trechos na mesma execução, grava os MP3 no Blob privado e usa o empacotador normal para montar o ZIP. Esses arquivos expiram em 15 minutos. O teste não cria histórico de usuário, não recebe credenciais de mídia e não grava progresso de interface. A suíte de regressão continua testando a admissão, a cifragem e o processamento dos pedidos de usuários em várias execuções.
+
+O orçamento mensal usa contadores separados. Cada teste de lote reserva dez operações para o ciclo normal, incluindo a prova independente da fila, até 700 por mês UTC. Os dois contadores compartilham o mesmo controle de espaço de 768 MiB, com 2 MiB por teste. O contador antigo dos usuários é conservado até a virada do mês. Esses limites internos são estimativas. Repetições e outros serviços da conta também podem consumir a franquia da hospedagem.
+
+O AutoCura verifica o tamanho e o SHA-256 da resposta, o CRC do ZIP e a decodificação dos dois MP3. Falta de capacidade ou indisponibilidade temporária impede a promoção e fica registrada como bloqueio. Um ZIP corrompido continua reprovando a versão. A repetição de uma consulta de estado nunca envia outro pacote.
 
 ## Verificação
 

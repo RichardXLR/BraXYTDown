@@ -17,20 +17,29 @@ from .security import Guard, AudioError
 from .recovery import retry_kind
 
 BUDGET_PATH='batches/v1/global-budget.json'
+USER_OPERATIONS = 1200
+CANARY_OPERATIONS = 700
 
-def budget(store,key,amount,expires,*,operations=0):
+def budget(store,key,amount,expires,*,operations=0,canary=False):
     def change(value):
         value=value or {'month':time.strftime('%Y-%m',time.gmtime()),'operations':0,'allocations':{}}
         month=time.strftime('%Y-%m',time.gmtime())
-        if value['month']!=month:value['month']=month;value['operations']=0
+        if value['month']!=month:
+            value.update(month=month, operations=0, canaryOperations=0)
         rows={k:r for k,r in value['allocations'].items() if r['expires']>time.time()}
         charge=operations if key not in rows else 0
-        if value['operations']+charge>1200:raise AudioError('A franquia reservada para pacotes deste mês foi atingida.','batch_monthly_limit',429)
+        counter = 'canaryOperations' if canary else 'operations'
+        limit = CANARY_OPERATIONS if canary else USER_OPERATIONS
+        if charge and value.get(counter, 0) + charge > limit:
+            code = 'batch_canary_limit' if canary else 'batch_monthly_limit'
+            raise AudioError('A franquia reservada para pacotes deste mês foi atingida.',code,429)
         used=sum(r['bytes'] for k,r in rows.items() if k!=key)
         if used+amount>768*1024**2:raise AudioError('Salve e remova um pacote antigo para liberar espaço no servidor.','batch_storage_quota',429)
         if amount:rows[key]={'bytes':amount,'expires':expires}
         else:rows.pop(key,None)
-        value['allocations']=rows;value['operations']+=charge
+        value['allocations']=rows
+        if charge:
+            value[counter] = value.get(counter, 0) + charge
         return value
     store.mutate(BUDGET_PATH,change)
 
@@ -133,6 +142,11 @@ async def process(owner,batch,generation=None):
         await cleanup(owner,batch,generation);return
     if value['status'] in ('ready','failed'):
         await schedule_cleanup(owner,batch,value['expires']-time.time(),generation=value.get('generation'));return
+    if 'canaryDeployment' in value:
+        # Only the machine endpoint creates this private, generation-fenced intent.
+        from .batch_canary import consume
+        await asyncio.to_thread(consume, store, value)
+        return
     token=uuid.uuid4().hex
     def claim(row):
         if row.get('generation')!=generation or row['status'] in ('ready','failed','cancelled','creating','creation_failed') or row['expires']<time.time():return None

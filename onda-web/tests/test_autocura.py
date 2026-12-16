@@ -1916,3 +1916,85 @@ def test_component_watch_preserves_quarantine_and_recovers_pending_promotion(tmp
     assert check_updates(tmp_path,Latest())['required'] is False
     atomic_json(tmp_path/'.autocura/state.json',{'versions':versions,'pending':{'candidate':{}},'quarantine':[]})
     assert check_updates(tmp_path,Latest())['status']=='recovery_required'
+
+
+class BackgroundHTTP:
+    def __init__(self, *, error=None, corrupt=False):
+        self.error, self.corrupt = error, corrupt
+        self.posts, self.polls = [], 0
+
+    def json(self, url, **options):
+        if options.get('method') == 'POST':
+            assert options['payload'] == {'url': 'https://onda-audio.vercel.app/canary.wav'}
+            self.posts.append(url)
+            if url.endswith('/probe'):
+                return {'id': 'a' * 32}
+            if self.error:
+                raise self.error
+            return {'batch': {'id': 'b' * 32}}
+        if '/probe?' in url:
+            self.polls += 1
+            if self.polls == 1:
+                raise CureError('not_found', http_status=404)
+            return {'completed': True}
+        import zipfile
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            for name in ('first.mp3', 'second.mp3'):
+                archive.writestr(name, converted_audio_bytes('mp3'))
+        self.package = b'bad zip' if self.corrupt else stream.getvalue()
+        return {'batch': {'id': 'b' * 32, 'status': 'ready',
+                          'file': {'size': len(self.package), 'sha256': hashlib.sha256(self.package).hexdigest()}}}
+
+    def request(self, url, **options):
+        assert url.endswith('?id=' + 'b'*32 + '&file=1')
+        return self.package, {}
+
+
+@pytest.mark.parametrize('error, expected, code', [
+    (None, 'passed', None),
+    ('batch_monthly_limit', 'blocked', 'batch_monthly_limit'),
+    ('batch_storage_quota', 'blocked', 'batch_storage_quota'),
+    ('batch_canary_limit', 'blocked', 'batch_canary_limit'),
+    ('private_error_code', 'failed', 'batch_canary_failed'),
+    ('batch_processing_failed', 'failed', 'batch_processing_failed'),
+])
+def test_background_gate_limits_never_promote_or_poison_versions(monkeypatch, factory, error, expected, code):
+    monkeypatch.setattr('scripts.autocura.time.sleep', lambda _: None)
+    http = BackgroundHTTP(error=CureError(error) if error else None)
+    checks = DeploymentChecks(http)
+    results = checks.background_checks({'backgroundQueueProbe': True, 'persistentBatches': {'configured': True}},
+                                       NEW['url'], {})
+    assert len(http.posts) == 2 and http.polls == 2
+    assert results[0]['status'] == 'passed' and results[1].get('code') == code
+    assert 'private_error_code' not in json.dumps(results)
+    report = checks.report(results)
+    assert report['status'] == expected
+    if expected == 'passed':
+        assert results[1]['inspection']['decoded'] and results[1]['inspection']['sha256'] == 'verified'
+        return
+    manager, provider, _, _ = factory()
+    manager.state['last_error'] = 'http_403'
+    manager.checks.verify = lambda *args, **kwargs: report
+    state = manager.release()
+    assert 'last_error' not in state and not provider.promotions
+    assert bool(state['quarantine']) == (expected == 'failed')
+
+
+def test_corrupt_zip_is_a_failed_check_not_an_uncaught_exception():
+    checks = DeploymentChecks(BackgroundHTTP(corrupt=True))
+    assert checks.background_checks({'persistentBatches': {'configured': True}}, NEW['url'], {}) == [
+        {'name': 'persistent_batch_zip', 'status': 'failed', 'code': 'batch_canary_integrity_failed'}]
+
+
+def test_zip_with_wrong_digest_or_fake_mp3_never_passes():
+    import zipfile
+    from scripts.autocura import verify_batch_zip
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, 'w') as archive:
+        archive.writestr('one.mp3', b'X' * 500)
+        archive.writestr('two.mp3', b'Y' * 500)
+    content = raw.getvalue()
+    for digest in ('f' * 64, hashlib.sha256(content).hexdigest()):
+        with pytest.raises(CureError, match='batch_canary_integrity_failed'):
+            verify_batch_zip(content, {'size': len(content), 'sha256': digest})

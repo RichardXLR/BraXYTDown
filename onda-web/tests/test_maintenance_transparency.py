@@ -204,3 +204,18 @@ def test_successful_workflow_does_not_hide_failed_compatibility_report(monkeypat
     result = maintenance.inspect_maintenance()
     assert result['state'] == 'attention_required' and not result['automated']
     assert result['current_versions'] == [] and len(result['failed_checks']) == 1
+
+
+def test_queue_and_batch_diagnostics_have_safe_specific_labels(monkeypatch):
+    payload = report()
+    payload['last_check']['checks'] = [
+        {'name': 'background_queue_execution', 'status': 'blocked', 'code': 'queue_unavailable'},
+        {'name': 'persistent_batch_zip', 'status': 'blocked', 'code': 'batch_canary_limit'},
+    ]
+    evidence(monkeypatch, [run(conclusion='failure')], payload)
+    result = maintenance.inspect_maintenance()
+    assert result['check_summary']['blocked'] == 2
+    first, second = result['checks']
+    assert first['name'] == 'background_queue_execution' and 'fila' in first['label']
+    assert second['name'] == 'persistent_batch_zip' and 'ZIP' in second['label']
+    assert second['code'] == 'batch_canary_limit' and 'mensal' in second['message']

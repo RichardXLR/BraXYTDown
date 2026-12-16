@@ -7,6 +7,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from vercel.queue import send
 from .batch_store import BatchStore, HEX32, probe_path
+from .auth import CANONICAL_ORIGIN
 from .security import AudioError
 
 TOPIC = 'onda-media-batches-v1'
@@ -49,23 +50,23 @@ def register_batch_probe(app, model):
 
     @app.post('/api/background/batch-canary')
     async def submit_batch(body: model, request: Request):
-        from .batches import BatchInput, create_batch, dispatch, schedule_cleanup, public_state
-        from .index import DownloadInput
-        owner, _ = scope(request)
-        request_data = BatchInput(urls=[body.url, body.url + '?onda-batch-canary=2'],
-            settings={'media_type':'audio','format':'mp3','quality':'128','trim_start':0.2,'trim_end':0.8},
-            idempotencyKey=uuid.uuid4().hex)
-        value = await create_batch(BatchStore(), owner, request_data, DownloadInput)
-        await dispatch(owner, value['id'], value['dispatchVersion'],generation=value.get('generation'))
+        from .batch_canary import enqueue
+        from .batches import public_state
+        owner, deployment = scope(request)
+        if body.url != CANONICAL_ORIGIN + '/canary.wav':
+            raise AudioError('Use o áudio de verificação do Onda.', 'auth_forbidden', 403)
+        value = await enqueue(BatchStore(), owner, deployment)
         return JSONResponse({'batch':public_state(value)},status_code=202,headers={'Cache-Control':'no-store'})
 
     @app.get('/api/background/batch-canary')
     async def inspect_batch(request: Request):
         from .batch_store import state_of
         from .batches import public_state
-        owner, _ = scope(request)
+        owner, deployment = scope(request)
         store = BatchStore()
         value = await asyncio.to_thread(state_of,store,owner,request.query_params.get('id',''))
+        if value.get('canaryDeployment') != deployment or value['expires'] <= time.time():
+            raise AudioError('Verificação não encontrada.', 'not_found', 404)
         if request.query_params.get('file')=='1':
             from fastapi.responses import StreamingResponse
             if value['status']!='ready' or not value.get('file') or value['file']['size']>1024*1024:

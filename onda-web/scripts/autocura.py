@@ -780,6 +780,45 @@ class ClerkMachineCredentials:
         return token
 
 
+# Availability and capacity still prevent a release. They do not demonstrate
+# a regression in a particular dependency set and must not quarantine it.
+BACKGROUND_TRANSIENT = frozenset({
+    "network_unavailable", "http_429", "http_502", "http_503", "http_504",
+    "batch_busy", "batch_storage_unavailable", "queue_unavailable",
+})
+BACKGROUND_BLOCKED = BACKGROUND_TRANSIENT | {
+    "batch_canary_limit", "batch_monthly_limit", "batch_storage_quota", "http_402",
+    "background_queue_probe_timeout", "batch_canary_timeout",
+}
+BACKGROUND_CODES = BACKGROUND_BLOCKED | {
+    "batch_canary_invalid", "batch_canary_integrity_failed", "batch_canary_processing_failed",
+    "batch_integrity_failed", "batch_processing_failed", "batch_file_changed",
+    "batch_not_configured", "background_queue_probe_invalid", "auth_forbidden", "auth_required",
+}
+
+
+def verify_batch_zip(content, file):
+    """Check the authenticated receipt, bounded ZIP members, CRC and actual audio."""
+    import io
+    import zipfile
+    if (not isinstance(file, dict) or file.get("size") != len(content) or len(content) > 1024**2
+            or file.get("sha256") != hashlib.sha256(content).hexdigest()):
+        raise CureError("batch_canary_integrity_failed")
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            entries = archive.infolist()
+            if (len(entries) != 2 or len(set(archive.namelist())) != 2
+                    or any(item.compress_type != zipfile.ZIP_STORED or not 0 < item.file_size <= 1024**2
+                           or not item.filename.endswith(".mp3") for item in entries)):
+                raise ValueError
+            for item in entries:
+                # Reading a complete member verifies its CRC before decoding.
+                verify_downloaded_audio(archive.read(item), "mp3")
+    except (zipfile.BadZipFile, ValueError, RuntimeError, EOFError, OSError):
+        raise CureError("batch_canary_integrity_failed") from None
+    return {"files": 2, "bytes": len(content), "crc": "verified", "sha256": "verified", "decoded": True}
+
+
 class DeploymentChecks:
     def __init__(self, http=None, canaries=None, bypass=None, audio_canary_url=None, youtube_audio_canary_url=None, video_canary_url=None, youtube_policy=None, machine_credentials=None, project_id=None):
         self.http = http or HTTP()
@@ -892,6 +931,80 @@ class DeploymentChecks:
         }
         return self.platform_baseline
 
+    def poll_background(self, url, headers):
+        """Retry only a read of the same receipt, never submit a duplicate job."""
+        for attempt in range(3):
+            try:
+                return self.http.json(url, headers=headers, timeout=20)
+            except CureError as error:
+                if attempt == 2 or (str(error) not in BACKGROUND_TRANSIENT
+                                    and str(error) not in {"not_found", "batch_not_found", "http_404"}):
+                    raise
+                time.sleep(2 ** attempt)
+
+    def verify_queue(self, base, headers):
+        url = base + "/api/background/probe"
+        probe = self.http.json(url, method="POST", payload={"url": CANONICAL_ORIGIN + "/canary.wav"},
+                               headers=headers, timeout=30)
+        if not isinstance(probe, dict) or not re.fullmatch(r"[a-f0-9]{32}", probe.get("id", "")):
+            raise CureError("background_queue_probe_invalid")
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            result = self.poll_background(url + "?id=" + probe["id"], headers)
+            if result.get("completed") is True:
+                return {}
+            if result.get("completed") is not False:
+                raise CureError("background_queue_probe_invalid")
+            time.sleep(2)
+        raise CureError("background_queue_probe_timeout")
+
+    def verify_batch(self, base, headers):
+        url = base + "/api/background/batch-canary"
+        job = self.http.json(url, method="POST", payload={"url": CANONICAL_ORIGIN + "/canary.wav"},
+                             headers=headers, timeout=30)
+        identity = job["batch"]["id"]
+        if not re.fullmatch(r"[a-f0-9]{32}", identity):
+            raise CureError("batch_canary_invalid")
+        receipt = url + "?id=" + identity
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            result = self.poll_background(receipt, headers)["batch"]
+            if result.get("id") != identity:
+                raise CureError("batch_canary_invalid")
+            if result["status"] == "ready":
+                content, _ = self.http.request(receipt + "&file=1", headers=headers, timeout=30,
+                                               max_response=1024 * 1024)
+                return {"inspection": verify_batch_zip(content, result.get("file"))}
+            if result["status"] in {"failed", "cancelled"}:
+                reason = result.get("code")
+                raise CureError(reason if isinstance(reason, str) and reason in BACKGROUND_CODES
+                                else "batch_canary_processing_failed")
+            if result["status"] not in {"queued", "running", "packing"}:
+                raise CureError("batch_canary_invalid")
+            time.sleep(2)
+        raise CureError("batch_canary_timeout")
+
+    def background_checks(self, health, base, headers):
+        batches = health.get("persistentBatches")
+        checks = []
+        for enabled, name, verify, fallback in (
+            (health.get("backgroundQueueProbe") is True,
+             "background_queue_execution", self.verify_queue, "background_queue_probe_failed"),
+            (isinstance(batches, dict) and batches.get("configured") is True,
+             "persistent_batch_zip", self.verify_batch, "batch_canary_failed"),
+        ):
+            if not enabled:
+                continue
+            try:
+                inspection = verify(base, headers)
+                checks.append({"name": name, "status": "passed", **inspection})
+            except (CureError, ValueError, KeyError, TypeError, AttributeError) as error:
+                # A remote error body must never be copied into the public report.
+                code = str(error) if isinstance(error, CureError) and str(error) in BACKGROUND_CODES else fallback
+                status = "blocked" if code in BACKGROUND_BLOCKED else "failed"
+                checks.append({"name": name, "status": status, "code": code})
+        return checks
+
     def verify_candidate(self, deployment, versions=None):
         """Every newly staged release must implement the v1 progress contract."""
         return self.verify(deployment, versions=versions, require_progress=True)
@@ -943,48 +1056,7 @@ class DeploymentChecks:
             checks.append({"name": "packaged_versions", "status": classify(str(exc)), "code": str(exc)})
         for canary in self.canaries:
             checks.append(self.metadata_check(base, canary, headers))
-        if isinstance(health, dict) and health.get("backgroundQueueProbe") is True:
-            try:
-                probe = self.http.json(base + "/api/background/probe", method="POST",
-                    payload={"url": base + "/canary.wav"}, headers=headers, timeout=30)
-                if not isinstance(probe, dict) or not re.fullmatch(r"[a-f0-9]{32}", str(probe.get("id", ""))):
-                    raise CureError("background_queue_probe_invalid")
-                deadline = time.monotonic() + 120
-                while time.monotonic() < deadline:
-                    result = self.http.json(base + "/api/background/probe?id=" + probe["id"], headers=headers, timeout=20)
-                    if result.get("completed") is True:
-                        checks.append({"name": "background_queue_execution", "status": "passed"})
-                        break
-                    time.sleep(2)
-                else:
-                    raise CureError("background_queue_probe_timeout")
-            except (CureError, TypeError, AttributeError):
-                checks.append({"name": "background_queue_execution", "status": "failed", "code": "background_queue_probe_failed"})
-        if isinstance(health.get("persistentBatches"), dict) and health["persistentBatches"].get("configured") is True:
-            try:
-                job = self.http.json(base + "/api/background/batch-canary", method="POST", payload={"url":base + "/canary.wav"}, headers=headers, timeout=30)
-                identity = job["batch"]["id"]
-                if not re.fullmatch(r"[a-f0-9]{32}", identity):
-                    raise CureError("batch_canary_invalid")
-                deadline = time.monotonic() + 180
-                while time.monotonic() < deadline:
-                    result = self.http.json(base + "/api/background/batch-canary?id=" + identity, headers=headers, timeout=20)["batch"]
-                    if result["status"] == "ready":
-                        import io, zipfile
-                        content, _ = self.http.request(base + "/api/background/batch-canary?id=" + identity + "&file=1", headers=headers, timeout=30)
-                        with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                            entries = archive.infolist()
-                            if len(entries) != 2 or archive.testzip() is not None or any(not e.filename.endswith('.mp3') or e.file_size == 0 for e in entries):
-                                raise CureError("batch_canary_integrity_failed")
-                        checks.append({"name":"persistent_batch_zip", "status":"passed", "inspection":{"files":2,"bytes":len(content),"crc":"verified"}})
-                        break
-                    if result["status"] in {"failed","cancelled"}:
-                        raise CureError("batch_canary_processing_failed")
-                    time.sleep(2)
-                else:
-                    raise CureError("batch_canary_timeout")
-            except (CureError, ValueError, KeyError, TypeError, AttributeError):
-                checks.append({"name":"persistent_batch_zip","status":"failed","code":"batch_canary_failed"})
+        checks.extend(self.background_checks(health, base, headers))
         video_url = self.video_canary_url or base + "/canary.mp4"
         parsed_video = urllib.parse.urlsplit(video_url)
         video_status = None
@@ -1501,6 +1573,7 @@ class AutoCura:
             previous_versions = dict(self.state.get("versions", {}))
             candidate = None
             try:
+                self.state.pop("last_error", None)
                 versions = self.dependencies.latest()
                 if not force and any(item.get("versions") == versions for item in self.state.get("quarantine", [])):
                     self.state["status"] = "quarantined"
@@ -1616,6 +1689,7 @@ class AutoCura:
             if release_domains:
                 release_domains(current)
             self.capture_baseline(current)
+            self.state.pop("last_error", None)
             self.state["last_check"] = self.checks.verify(current)
             self.state["status"] = self.state["last_check"]["status"]
             self.state.setdefault("history", []).append({"event": "verified", "at": now(),

@@ -124,6 +124,7 @@ class BatchStore:
                     'x-allow-overwrite':'0', 'x-content-type':mime, 'Content-Type':mime,
                     'Content-Length':str(size), 'x-cache-control-max-age':'60'},
                 body=CheckedFile(stream), timeout=(5,30))
+        if status in (402, 429): raise storage_error('batch_storage_quota')
         if status not in (200,201): raise storage_error()
         try:
             result = json.loads(raw)

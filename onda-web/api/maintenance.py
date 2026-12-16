@@ -84,6 +84,8 @@ def next_check():
 _COMPONENTS = {'yt-dlp': 'yt-dlp', 'deno': 'Deno', 'ffmpeg': 'FFmpeg',
                'imageio-ffmpeg': 'Distribuição FFmpeg'}
 _CHECK_LABELS = {'runtime': 'Funcionamento do serviço', 'runtime_authentication': 'Proteção das contas',
+                 'background_queue_execution': 'Execução da fila em segundo plano',
+                 'persistent_batch_zip': 'Conversão em lote e integridade do ZIP',
                  'download_progress': 'Progresso e integridade do download',
                  'packaged_versions': 'Versões instaladas', 'me_at_zoo_metadata': 'YouTube · metadados 1',
                  'big_buck_bunny_metadata': 'YouTube · metadados 2',
@@ -94,6 +96,18 @@ _CHECK_LABELS.update({f'owned_clip_{fmt}_edited': f'Conversão de vídeo · {fmt
                       for fmt in ('mp4', 'webm', 'mkv', 'mov')})
 _CHECK_LABELS['owned_clip_mp4_muted'] = 'Vídeo sem áudio · MP4'
 _MESSAGES = {
+    'batch_monthly_limit': 'A reserva mensal de pacotes foi atingida.',
+    'batch_canary_limit': 'O AutoCura atingiu a reserva mensal de testes da fila.',
+    'batch_storage_quota': 'O armazenamento da fila atingiu o limite de capacidade ou de operações.',
+    'batch_storage_unavailable': 'O armazenamento privado da fila não respondeu.',
+    'queue_unavailable': 'A fila não aceitou a verificação.',
+    'background_queue_probe_timeout': 'A fila não confirmou a execução a tempo.',
+    'background_queue_probe_failed': 'O teste da fila em segundo plano falhou.',
+    'batch_canary_failed': 'O teste do pacote de áudio falhou.',
+    'batch_canary_timeout': 'O pacote de teste não ficou pronto a tempo.',
+    'batch_canary_processing_failed': 'A conversão do pacote de teste falhou.',
+    'batch_canary_integrity_failed': 'O ZIP ou os dois arquivos de áudio não passaram na verificação.',
+    'batch_canary_invalid': 'A resposta do teste do pacote é inválida.',
     'platform_blocked': 'A plataforma bloqueou o acesso nesta verificação.',
     'network_unavailable': 'A conexão com a fonte não ficou disponível.',
     'upstream_timeout': 'A fonte não respondeu a tempo.', 'timeout': 'A verificação excedeu o tempo disponível.',

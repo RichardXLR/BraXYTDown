@@ -375,3 +375,81 @@ def test_python_sdk_duplicate_ack_is_not_reported_as_queue_failure(monkeypatch):
     asyncio.run(REAL_DISPATCH('a'*64,'b'*32,0,generation='c'*32))
     asyncio.run(batches.schedule_cleanup('a'*64,'b'*32,21600,generation='c'*32))
     assert len(keys)==2 and keys[0]!=keys[1]
+
+
+def test_autocura_canary_isolated_from_exhausted_user_budget(batch_environment, monkeypatch):
+    """Reproduce December's 15 x 78 reservations, then run a real two-tone ZIP."""
+    from api import batch_canary
+    from api.batch_probe import CANONICAL_ORIGIN
+    files, sent = batch_environment
+    monkeypatch.setenv('VERCEL_DEPLOYMENT_ID', 'dpl_fixture')
+    store = batch_store.BatchStore()
+    expires = time.time() + 900
+    for i in range(15):
+        batch_worker.reserve_submission(store, 'a' * 64, f'{i:032x}', 2, expires)
+    with pytest.raises(AudioError, match='franquia') as error:
+        batch_worker.reserve_submission(store, 'a' * 64, 'f' * 32, 2, expires)
+    assert error.value.code == 'batch_monthly_limit'
+    before = store.read(batch_worker.BUDGET_PATH)[0]
+    assert before['operations'] == 1170
+    endpoint = '/api/background/batch-canary'
+    body = {'url': CANONICAL_ORIGIN + '/canary.wav'}
+    with TestClient(index.app) as client:
+        assert client.post(endpoint, json=body).status_code == 403
+        assert client.post('/api/batches', json={'urls': [URL], 'idempotencyKey': 'a'*32,
+                                                  'canary': True}).status_code == 422
+        async def machine(*args):
+            return auth.AuthPrincipal('machine', machine_id='mch_test')
+        monkeypatch.setattr(auth, '_verify_session', machine)
+        assert client.post(endpoint, json={'url': URL + '?foreign=1'}).status_code == 403
+        response = client.post(endpoint, json=body)
+        assert response.status_code == 202 and response.json()['batch']['status'] == 'queued'
+        owner, batch, _ = sent[0]
+        assert batches.index_path(owner) not in files
+        assert 'owner' not in response.text and 'canaryDeployment' not in response.text
+    intent = batch_store.state_of(store, owner, batch)
+    payload = {'owner': owner, 'batch': batch, 'generation': intent['generation']}
+    monkeypatch.setenv('VERCEL_DEPLOYMENT_ID', 'dpl_wrong')
+    asyncio.run(batch_subscriber.consume(payload))
+    assert batch_store.state_of(store, owner, batch)['status'] == 'queued'
+    monkeypatch.setenv('VERCEL_DEPLOYMENT_ID', 'dpl_fixture')
+    run_steps(sent)
+    after = store.read(batch_worker.BUDGET_PATH)[0]
+    assert after['operations'] == 1170 and after['canaryOperations'] == batch_canary.RESERVATION
+    assert after['allocations'][owner + ':' + batch]['bytes'] == 2 * 1024**2
+    state = batch_store.state_of(store, owner, batch)
+    assert state['status'] == 'ready', state.get('code')
+    asyncio.run(batch_subscriber.consume(payload))
+    assert batch_store.state_of(store, owner, batch) == state
+    with TestClient(index.app) as client:
+        query = endpoint + '?id=' + batch
+        result = client.get(query).json()['batch']
+        data = client.get(query + '&file=1').content
+        assert hashlib.sha256(data).hexdigest() == result['file']['sha256']
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            assert archive.testzip() is None and len(set(archive.namelist())) == 2
+            assert all(e.filename.endswith('.mp3') and e.file_size > 1000 for e in archive.infolist())
+        monkeypatch.setenv('VERCEL_DEPLOYMENT_ID', 'dpl_wrong')
+        assert client.get(query + '&file=1').status_code == 404
+    store.mutate(batch_store.batch_path(owner, batch), lambda row: {**row, 'expires': time.time()-1})
+    asyncio.run(batch_worker.cleanup(owner, batch, intent['generation']))
+    assert not any('/' + batch + '/' in path for path in files)
+    assert store.read(batch_worker.BUDGET_PATH)[0]['allocations'] == before['allocations']
+
+
+def test_maintenance_limit_cannot_consume_user_operations(batch_environment, monkeypatch):
+    from api import batch_canary
+    files, sent = batch_environment
+    store = batch_store.BatchStore()
+    batch_worker.budget(store, 'previous', 1, time.time()+10,
+                        operations=batch_worker.CANARY_OPERATIONS, canary=True)
+    with pytest.raises(AudioError) as error:
+        asyncio.run(batch_canary.enqueue(store, 'b'*64, 'dpl_fixture'))
+    assert error.value.code == 'batch_canary_limit' and not sent
+    batch_worker.reserve_submission(store, 'a'*64, 'b'*32, 2, time.time()+10)
+    current = store.read(batch_worker.BUDGET_PATH)[0]
+    assert current['operations'] == 78 and current['canaryOperations'] == batch_worker.CANARY_OPERATIONS
+    store.mutate(batch_worker.BUDGET_PATH, lambda row: {**row, 'month': '2000-01'})
+    batch_worker.budget(store, 'reset', 1, time.time()+10, operations=10, canary=True)
+    current = store.read(batch_worker.BUDGET_PATH)[0]
+    assert current['operations'] == 0 and current['canaryOperations'] == 10
