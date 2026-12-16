@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "49891394608",
+    "run_id": "49905013848",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -934,227 +934,16 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-16T20:03:52.363558+00:00",
+    "checked_at": "2026-12-16T21:08:46.834586+00:00",
     "checks": [
       {
-        "name": "runtime",
-        "status": "passed"
-      },
-      {
-        "anonymous_download": "denied",
-        "authentication": "machine_token",
-        "name": "runtime_authentication",
-        "provider": "clerk",
-        "status": "passed"
-      },
-      {
-        "name": "packaged_versions",
-        "status": "passed",
-        "versions": {
-          "deno": "2.9.9",
-          "ffmpeg": "n9.1-7-gb19b76de55-20261130",
-          "ytDlp": "2026.12.12"
-        }
-      },
-      {
-        "code": "platform_blocked",
-        "name": "me_at_zoo_metadata",
+        "code": "batch_storage_suspended",
+        "name": "storage_availability",
         "status": "blocked"
-      },
-      {
-        "code": "platform_blocked",
-        "name": "big_buck_bunny_metadata",
-        "status": "blocked"
-      },
-      {
-        "code": "batch_storage_unavailable",
-        "name": "background_queue_execution",
-        "status": "blocked"
-      },
-      {
-        "code": "batch_storage_unavailable",
-        "name": "persistent_batch_zip",
-        "status": "blocked"
-      },
-      {
-        "inspection": {
-          "audioCodec": "aac",
-          "duration": 0.6,
-          "height": 180,
-          "integratedLoudness": -16.0,
-          "privacy": "custom_tags_removed",
-          "videoCodec": "h264"
-        },
-        "name": "owned_clip_mp4_edited",
-        "scope": "edited_video",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": null,
-          "duration": 0.6,
-          "height": 180,
-          "privacy": "custom_tags_removed",
-          "videoCodec": "h264"
-        },
-        "name": "owned_clip_mp4_muted",
-        "scope": "edited_video",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "opus",
-          "duration": 0.61,
-          "height": 180,
-          "privacy": "custom_tags_removed",
-          "videoCodec": "vp9"
-        },
-        "name": "owned_clip_webm_edited",
-        "scope": "edited_video",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "aac",
-          "duration": 0.62,
-          "height": 180,
-          "privacy": "custom_tags_removed",
-          "videoCodec": "h264"
-        },
-        "name": "owned_clip_mkv_edited",
-        "scope": "edited_video",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "aac",
-          "duration": 0.6,
-          "height": 180,
-          "privacy": "custom_tags_removed",
-          "videoCodec": "h264"
-        },
-        "name": "owned_clip_mov_edited",
-        "scope": "edited_video",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "mp3",
-          "decoded": true
-        },
-        "name": "owned_tone_mp3",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "aac",
-          "decoded": true
-        },
-        "name": "owned_tone_m4a",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "pcm_s16le",
-          "decoded": true
-        },
-        "name": "owned_tone_wav",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "flac",
-          "decoded": true
-        },
-        "name": "owned_tone_flac",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "vorbis",
-          "decoded": true
-        },
-        "name": "owned_tone_ogg",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "opus",
-          "decoded": true
-        },
-        "name": "owned_tone_opus",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "aac",
-          "decoded": true
-        },
-        "name": "owned_tone_aac",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "audioCodec": "pcm_s16be",
-          "decoded": true
-        },
-        "name": "owned_tone_aiff",
-        "status": "passed"
-      },
-      {
-        "inspection": {
-          "bytes": 25748,
-          "completed": true,
-          "inspection": {
-            "audioCodec": "mp3",
-            "decoded": true
-          },
-          "protocol": "application/x-onda-download;version=1",
-          "stages": [
-            "extracting",
-            "downloading",
-            "converting",
-            "delivering",
-            "ready"
-          ]
-        },
-        "name": "download_progress",
-        "scope": "project_owned_tone",
-        "status": "passed"
       }
     ],
-    "coverage": {
-      "audio_conversion": "project_owned_tone",
-      "download_progress": "passed",
-      "video_conversion": "project_owned_clip",
-      "youtube": "metadata_only",
-      "youtube_status": "blocked"
-    },
-    "platform_baseline": {
-      "checked_at": "2026-12-16T20:01:52.849128+00:00",
-      "checks": [
-        {
-          "code": "platform_blocked",
-          "name": "me_at_zoo_metadata",
-          "status": "blocked"
-        },
-        {
-          "code": "platform_blocked",
-          "name": "big_buck_bunny_metadata",
-          "status": "blocked"
-        }
-      ],
-      "deployment_id": "dpl_AGEx8EivFpyf7Ti3KUEYai1u86TX"
-    },
     "release_gate": {
-      "accepted_existing_blocks": [
-        "me_at_zoo_metadata",
-        "big_buck_bunny_metadata"
-      ],
-      "baseline_deployment_id": "dpl_AGEx8EivFpyf7Ti3KUEYai1u86TX",
-      "status": "blocked",
-      "youtube_policy": "baseline",
-      "youtube_verified": false
+      "status": "blocked"
     },
     "status": "blocked"
   },
@@ -2768,10 +2557,10 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-16T20:03:52.366388+00:00",
+  "snapshot_at": "2026-12-16T21:08:46.842312+00:00",
   "snapshot_only": true,
-  "state": "blocked",
-  "status": "blocked",
+  "state": "deferred",
+  "status": "deferred",
   "strategy": "immutable_deployment",
   "versions": {
     "annotated-doc": "0.0.7",
