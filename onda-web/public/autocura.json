@@ -33,7 +33,7 @@
   "components": "all_pinned_python_dependencies",
   "execution": {
     "repository": "RichardXLR/BraXYTDown",
-    "run_id": "50045426313",
+    "run_id": "50285692407",
     "workflow": "Onda AutoCura 3.0"
   },
   "history": [
@@ -934,7 +934,7 @@
     }
   ],
   "last_check": {
-    "checked_at": "2026-12-17T11:47:50.988226+00:00",
+    "checked_at": "2026-12-18T11:28:47.294765+00:00",
     "checks": [
       {
         "code": "batch_storage_suspended",
@@ -2557,7 +2557,7 @@
   ],
   "schedule": "23 5 * * *",
   "schema": 3,
-  "snapshot_at": "2026-12-17T11:47:50.994835+00:00",
+  "snapshot_at": "2026-12-18T11:28:47.304547+00:00",
   "snapshot_only": true,
   "state": "deferred",
   "status": "deferred",
